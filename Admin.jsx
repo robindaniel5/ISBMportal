@@ -411,6 +411,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
   const [applications, setApplications] = useState(INITIAL_APPLICATIONS);
   const [gdpiSchedule, setGdpiSchedule] = useState(INITIAL_GDPI_SCHEDULE);
   const [formData, setFormData] = useState(INITIAL_FORM);
+  const [formPhoto, setFormPhoto] = useState(null);
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
 
@@ -484,7 +485,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
     }, 600);
   };
 
-  const handleFormSubmit = (e) => {
+  const handleFormSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
     setFormSuccess('');
@@ -498,6 +499,10 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
       setFormError('Please enter the applicant full name.');
       return;
     }
+    if (formPhoto && formPhoto.size > 5 * 1024 * 1024) {
+      setFormError('Applicant photo must be 5 MB or smaller.');
+      return;
+    }
     if (
       [pct10, pct12, gradPct].some((n) => Number.isNaN(n) || n < 0 || n > 100)
     ) {
@@ -506,6 +511,17 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
     }
     if (examPct !== null && (Number.isNaN(examPct) || examPct < 0 || examPct > 100)) {
       setFormError('Entrance exam percentage must be between 0 and 100.');
+      return;
+    }
+
+    const photoData = formPhoto ? await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Could not read applicant photo.'));
+      reader.readAsDataURL(formPhoto);
+    }).catch(() => null) : null;
+    if (formPhoto && !photoData) {
+      setFormError('Could not read applicant photo. Please choose the file again.');
       return;
     }
 
@@ -523,12 +539,58 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
       examPct: formData.examPct === '' ? null : Number(formData.examPct),
       campus: formData.campus,
       specialization: formData.specialization,
+      photo: photoData,
+      submittedAt: new Date().toISOString(),
       status: formData.status,
     };
 
     setApplications((prev) => [newRecord, ...prev]);
     setFormData(INITIAL_FORM);
+    setFormPhoto(null);
     setFormSuccess(`Application ${newRecord.id} submitted for ${newRecord.name}.`);
+  };
+
+  const formatSubmittedAt = (app) => app.submittedAt
+    ? new Date(app.submittedAt).toLocaleString()
+    : '31 Dec 2026, 10:00 AM (sample)';
+
+  const downloadApplicationPdf = (app) => {
+    const safe = (value) => String(value ?? '—').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+    const printWindow = window.open('', '_blank', 'width=850,height=900');
+    if (!printWindow) return;
+    const rows = [
+      ['Application ID', app.id], ['Applicant Name', app.name], ['Home City', app.city],
+      ['Campus City', app.campus], ['Branch', app.specialization], ['Status', app.status],
+      ['Graduation', app.graduation], ['10th', `${app.pct10}%`], ['12th', `${app.pct12}%`],
+      ['Graduation Marks', `${app.gradPct}%`], ['Entrance Exam', app.exam],
+      ['Entrance Score / Percentile', app.score], ['Entrance Exam Marks', app.examPct == null ? '—' : `${app.examPct}%`],
+      ['Submitted', formatSubmittedAt(app)],
+    ];
+    printWindow.document.write(`<!doctype html><html><head><title>${safe(app.id)} Application</title><style>body{font:15px Arial,sans-serif;color:#1f2937;margin:40px}h1{color:#00685e}table{border-collapse:collapse;width:100%;margin-top:24px}td{border:1px solid #dbe3e8;padding:10px}td:first-child{font-weight:bold;width:34%;background:#f4f8f7}img{width:110px;height:110px;object-fit:cover;border-radius:8px}@media print{button{display:none}}</style></head><body><h1>ISB&amp;M Admission Application</h1>${app.photo ? `<img src="${safe(app.photo)}" alt="Applicant photo">` : ''}<table>${rows.map(([label, value]) => `<tr><td>${safe(label)}</td><td>${safe(value)}</td></tr>`).join('')}</table><p><button onclick="window.print()">Print / Save as PDF</button></p><script>window.onload=()=>window.print()</script></body></html>`);
+    printWindow.document.close();
+  };
+
+  const downloadApplicationJpg = (app) => {
+    const lines = [
+      'ISB&M ADMISSION APPLICATION', `Application ID: ${app.id}`, `Applicant: ${app.name}`,
+      `Home City: ${app.city}`, `Campus City: ${app.campus}`, `Branch: ${app.specialization}`,
+      `Status: ${app.status}`, `Graduation: ${app.graduation}`, `10th: ${app.pct10}%`,
+      `12th: ${app.pct12}%`, `Graduation Marks: ${app.gradPct}%`, `Entrance Exam: ${app.exam}`,
+      `Entrance Score: ${app.score}`, `Exam Marks: ${app.examPct == null ? '—' : `${app.examPct}%`}`,
+      `Submitted: ${formatSubmittedAt(app)}`,
+    ];
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 160 + lines.length * 58;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#00685e'; ctx.font = 'bold 34px Arial'; ctx.fillText(lines[0], 48, 68);
+    ctx.fillStyle = '#263238'; ctx.font = '25px Arial';
+    lines.slice(1).forEach((line, index) => ctx.fillText(line, 48, 132 + index * 58, 1100));
+    const link = document.createElement('a');
+    link.href = canvas.toDataURL('image/jpeg', 0.92);
+    link.download = `${app.id}-application.jpg`;
+    link.click();
   };
 
   const handleStatusChange = (id, status) => {
@@ -834,8 +896,10 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                     {filteredApplications.map((app) => (
                       <tr key={app.id} className="hover:bg-[#F7FAF9]">
                         <td data-label="Applicant" className="py-3 px-3">
-                          <div className="font-semibold text-[#333333]">{app.name}</div>
+                          <button type="button" onClick={() => downloadApplicationPdf(app)} title="Print or save application as PDF" className="font-semibold text-[#00857C] hover:underline text-left">{app.name}</button>
                           <div className="text-xs text-slate-400">{app.id}</div>
+                          <div className="text-[11px] text-slate-500">Submitted: {formatSubmittedAt(app)}</div>
+                          <button type="button" onClick={() => downloadApplicationJpg(app)} className="text-[11px] font-semibold text-[#00857C] hover:underline">Download JPG</button>
                         </td>
                         <td data-label="Home City" className="py-3 px-3">
                           <div className="font-medium text-[#00685E]">{app.city}</div>
@@ -888,8 +952,10 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-bold text-sm text-[#333333]">{app.name}</div>
+                        <button type="button" onClick={() => downloadApplicationPdf(app)} title="Print or save application as PDF" className="font-bold text-sm text-[#00857C] hover:underline text-left">{app.name}</button>
                         <div className="text-xs text-slate-500">{app.id}</div>
+                        <div className="text-[11px] text-slate-500">Submitted: {formatSubmittedAt(app)}</div>
+                        <button type="button" onClick={() => downloadApplicationJpg(app)} className="text-[11px] font-semibold text-[#00857C] hover:underline">Download JPG</button>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E6F7F1] text-[#00685E]">
                         {app.specialization}
@@ -959,6 +1025,11 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                       placeholder="e.g. Ananya Sharma"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#00857C]"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#333333] mb-1.5">Applicant Photo (JPG, PNG, WebP; max 5 MB)</label>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFormPhoto(e.target.files?.[0] || null)} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm" />
+                    {formPhoto && <div className="mt-1 text-xs text-slate-500">Selected: {formPhoto.name}</div>}
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-[#333333] mb-1.5">
