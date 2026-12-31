@@ -14,7 +14,6 @@ import {
   Calendar,
   Award,
   ArrowRight,
-  XCircle,
   Menu,
   UserCheck,
   IndianRupee,
@@ -30,10 +29,13 @@ import {
   FileText,
   Layers,
   ArrowUpDown,
-  Trophy,
   Eye,
   Sparkles,
-  BookOpen
+  BookOpen,
+  UserX,
+  AlertTriangle,
+  BarChart3,
+  PieChart as PieChartIcon
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -515,6 +517,55 @@ const INITIAL_DRIVES = [
     applicants: 55,
     jd: 'High-volume PPO partner of ISB&M. Work on agency distribution analytics, HRBP projects, or bancassurance partnerships.',
   },
+  // Crashed / Zero-Hire Drives (0 students selected)
+  {
+    id: 'D009',
+    company: 'Jaro Education',
+    sector: 'E-Commerce & Retail',
+    tier: 'Tier-2',
+    track: '2nd Year (Final Placement)',
+    role: 'Business Development Manager',
+    packageVal: 8.5,
+    minCgpa: 3.0,
+    branches: ['Marketing', 'Finance', 'Human Resources'],
+    campuses: ['Pune (Nande)', 'Pune (Mulshi)', 'Kolkata'],
+    date: '2027-01-14',
+    applicants: 26,
+    crashReason: 'Hiring freeze — role deferred to next cycle',
+    jd: 'Drive consultative B2C enrollments for executive certification programs across West & East India. Selection: Group Discussion + Sales Pitch.',
+  },
+  {
+    id: 'D010',
+    company: 'PhonePe',
+    sector: 'BFSI & Fintech',
+    tier: 'Dream',
+    track: '2nd Year (Final Placement)',
+    role: 'Product Analyst',
+    packageVal: 16.0,
+    minCgpa: 4.5,
+    branches: ['Finance', 'Business Analytics', 'Marketing'],
+    campuses: ['Pune (Nande)', 'Bangalore'],
+    date: '2027-01-21',
+    applicants: 19,
+    crashReason: 'No candidate cleared final case interview bar',
+    jd: 'Own payment funnel analytics, merchant retention cohorts, and product experimentation. Selection: SQL Assessment + Case Interview.',
+  },
+  {
+    id: 'D011',
+    company: 'Zomato',
+    sector: 'E-Commerce & Retail',
+    tier: 'Tier-1',
+    track: '1st Year (Summer Internship)',
+    role: 'Growth Strategy Intern',
+    packageVal: 45,
+    minCgpa: 4.0,
+    branches: ['Marketing', 'Business Analytics', 'Logistics & SCM'],
+    campuses: ['Pune (Nande)', 'Bangalore', 'Kolkata'],
+    date: '2027-01-27',
+    applicants: 31,
+    crashReason: 'Requirement withdrawn post-shortlisting',
+    jd: '8–10 week summer internship working on hyperlocal demand forecasting and restaurant growth playbooks.',
+  },
 ];
 
 const INITIAL_APPLICATIONS = [
@@ -715,6 +766,7 @@ export default function Placement({ user = null, initialRole = null } = {}) {
   const [selectedCtcSlab, setSelectedCtcSlab] = useState('All');
   const [selectedStipendSlab, setSelectedStipendSlab] = useState('All');
   const [batchProfileKey, setBatchProfileKey] = useState('Batch 2025-27');
+  const [dashboardSubTab, setDashboardSubTab] = useState('specializations'); // 'specializations' | 'packages' | 'trends' | 'batch' | 'crashed'
   const [specModal, setSpecModal] = useState(null); // { spec: string, tab: 'All' | 'Placed' | 'Unplaced' }
 
   // Placement Sheet Sub-Filters
@@ -896,7 +948,9 @@ export default function Placement({ user = null, initialRole = null } = {}) {
         s.specialization === specFilter ||
         s.minor === specFilter;
       const matchOffer = offerTypeFilter === 'All' || s.offerType === offerTypeFilter;
-      const matchStatus = statusFilter === 'All' || s.status === statusFilter;
+      const matchStatus =
+        statusFilter === 'All' ||
+        (statusFilter === 'All Unplaced' ? s.status !== 'Placed' : s.status === statusFilter);
       return matchSpec && matchOffer && matchStatus;
     });
     return [...list].sort((a, b) => {
@@ -936,12 +990,32 @@ export default function Placement({ user = null, initialRole = null } = {}) {
     });
   }, [applications, students, drives, selectedCampus, selectedTrack, selectedSector]);
 
+  // Crashed Companies (Onboarded drives with 0 students placed for that company & track)
+  const crashedDrives = useMemo(() => {
+    return filteredDrives
+      .map((d) => {
+        const hiredStudents = filteredStudents.filter(
+          (s) => s.status === 'Placed' && s.placedCompany === d.company && s.year === d.track
+        );
+        return { ...d, hiredCount: hiredStudents.length };
+      })
+      .filter((d) => d.hiredCount === 0);
+  }, [filteredDrives, filteredStudents]);
+
   // Live KPIs
   const kpis = useMemo(() => {
     const total = filteredStudents.length;
     const placed = filteredStudents.filter((s) => s.status === 'Placed');
+    const unplacedList = filteredStudents.filter((s) => s.status !== 'Placed');
+    const year1Students = filteredStudents.filter((s) => s.year.includes('Internship'));
+    const year2Students = filteredStudents.filter((s) => !s.year.includes('Internship'));
+    const placedYear1 = year1Students.filter((s) => s.status === 'Placed').length;
+    const placedYear2 = year2Students.filter((s) => s.status === 'Placed').length;
+    const unplacedYear1 = year1Students.length - placedYear1;
+    const unplacedYear2 = year2Students.length - placedYear2;
     const ppoCount = placed.filter((s) => s.offerType === 'PPO').length;
     const rate = total ? Math.round((placed.length / total) * 100) : 0;
+    const unplacedRate = total ? Math.round((unplacedList.length / total) * 100) : 0;
 
     const finalPkgs = placed
       .filter((s) => !s.year.includes('Internship'))
@@ -956,7 +1030,43 @@ export default function Placement({ user = null, initialRole = null } = {}) {
 
     const avgFinal = finalPkgs.length ? (finalPkgs.reduce((a, b) => a + b, 0) / finalPkgs.length).toFixed(1) : '11.4';
     const maxFinal = finalPkgs.length ? Math.max(...finalPkgs).toFixed(2) : '20.56';
-    const medianFinal = finalPkgs.length ? finalPkgs[Math.floor(finalPkgs.length / 2)].toFixed(1) : '9.7';
+    const medianFinal = finalPkgs.length
+      ? (finalPkgs.length % 2 === 1
+          ? finalPkgs[Math.floor(finalPkgs.length / 2)]
+          : (finalPkgs[finalPkgs.length / 2 - 1] + finalPkgs[finalPkgs.length / 2]) / 2
+        ).toFixed(1)
+      : '9.7';
+    const avgIntern = internPkgs.length ? Math.round(internPkgs.reduce((a, b) => a + b, 0) / internPkgs.length) : 0;
+    const hiredCompaniesCount = new Set(placed.map((s) => s.placedCompany).filter(Boolean)).size;
+    const uniqueCompanies = new Set([
+      ...filteredDrives.map((d) => d.company),
+      ...placed.map((s) => s.placedCompany).filter(Boolean),
+    ]).size;
+    const crashedCount = new Set(crashedDrives.map((d) => d.company)).size;
+
+    return {
+      total,
+      year1Count: year1Students.length,
+      year2Count: year2Students.length,
+      placedCount: placed.length,
+      placedYear1,
+      placedYear2,
+      unplacedCount: unplacedList.length,
+      unplacedYear1,
+      unplacedYear2,
+      unplacedRate,
+      ppoCount,
+      rate,
+      avgFinal,
+      maxFinal,
+      medianFinal,
+      avgIntern,
+      uniqueCompanies,
+      hiredCompaniesCount,
+      drivesCount: filteredDrives.length,
+      crashedCount,
+    };
+  }, [filteredStudents, filteredDrives, crashedDrives]);
 
   // Specialization-Wise Breakdown (Total, Placed, Not Placed) across all 6 Specializations
   const specBreakdown = useMemo(() => {
@@ -994,8 +1104,8 @@ export default function Placement({ user = null, initialRole = null } = {}) {
         placedStudents: placed,
         unplacedStudents: unplaced,
         pieData: [
-          { name: 'Placed', value: placed.length },
-          { name: 'Unplaced', value: notPlaced },
+          { name: 'Placed', value: placed.length, fill: COLORS.deepTeal },
+          { name: 'Unplaced', value: notPlaced, fill: COLORS.orange },
         ],
       };
     });
@@ -1115,6 +1225,27 @@ export default function Placement({ user = null, initialRole = null } = {}) {
     addToast(`Exported ${filteredDrives.length} active drives & JDs!`, 'lime');
   };
 
+  const handleExportCrashedCSV = () => {
+    exportToCSV(
+      `ISBM_Crashed_Companies_${selectedCampus.replace(/\s+/g, '_')}.csv`,
+      ['Drive ID', 'Company', 'Sector', 'Tier', 'Track', 'Role', 'Offer', 'Applicants', 'Campuses', 'Date', 'Reason / Remarks'],
+      crashedDrives.map((d) => [
+        d.id,
+        d.company,
+        d.sector,
+        d.tier,
+        d.track,
+        d.role,
+        d.track.includes('Internship') ? `Rs ${d.packageVal}k/mo` : `Rs ${d.packageVal} LPA`,
+        d.applicants,
+        d.campuses.join('; '),
+        d.date,
+        d.crashReason || 'No students selected in active filter',
+      ])
+    );
+    addToast(`Exported ${crashedDrives.length} crashed company records!`, 'lime');
+  };
+
   // ============================================================================
   // MUTATION HANDLERS
   // ============================================================================
@@ -1232,7 +1363,7 @@ export default function Placement({ user = null, initialRole = null } = {}) {
           { id: 'student-apps', label: 'My Applications', icon: FileCheck2 },
         ];
 
-  const currentDemoStudent = students.find((s) => s.id === demoStudentId) || students[15];
+  const currentDemoStudent = students.find((s) => s.id === demoStudentId) || students[15] || students[0];
   const selectedStudentDrawer = students.find((s) => s.id === selectedStudentDrawerId) || null;
   const activeSpecModalItem = specModal ? specBreakdown.find((sp) => sp.fullSpec === specModal.spec) || null : null;
   const activeBatchProfile = OFFICIAL_BATCH_PROFILES[batchProfileKey];
@@ -1527,14 +1658,15 @@ export default function Placement({ user = null, initialRole = null } = {}) {
 
         {/* ==================== MAIN VIEWPORT ==================== */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
-          {/* -------------------- TAB 1: PLACEMENT ANALYTICS (PROSPECTUS 2027 SCHEMA) -------------------- */}
+          {/* -------------------- TAB 1: PLACEMENT ANALYTICS (CLEAN TABBED DASHBOARD) -------------------- */}
           {role === 'admin' && activeTab === 'dashboard' && (
             <div className="space-y-6">
+              {/* Clean Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-2xl font-extrabold tracking-tight">ISB&amp;M Placement Analytics &amp; Highlights</h2>
+                  <h2 className="text-2xl font-extrabold tracking-tight">Placement Dashboard</h2>
                   <p className="text-sm text-gray-500 mt-0.5">
-                    Centralized Placement ERP • Pune (Nande), Pune (Mulshi), Kolkata &amp; Bangalore
+                    {selectedCampus} • {selectedBatch} • {selectedTrack === 'All Tracks' ? '1st & 2nd Year Combined' : selectedTrack}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1543,14 +1675,14 @@ export default function Placement({ user = null, initialRole = null } = {}) {
                     className="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-white rounded-xl border border-gray-200 hover:bg-gray-50 flex items-center gap-1.5"
                     style={{ color: COLORS.deepTeal }}
                   >
-                    <Download className="w-4 h-4" /> Export Sheet CSV
+                    <Download className="w-4 h-4" /> Export CSV
                   </button>
                   <button
                     onClick={() => setShowAddStudent(true)}
                     className="px-3.5 py-2 text-xs sm:text-sm font-semibold bg-white rounded-xl border border-gray-200 hover:bg-gray-50 flex items-center gap-1.5"
                     style={{ color: COLORS.deepTeal }}
                   >
-                    <Plus className="w-4 h-4" /> Add Placement
+                    <Plus className="w-4 h-4" /> Add Student
                   </button>
                   <button
                     onClick={() => setShowAddDrive(true)}
@@ -1562,517 +1694,731 @@ export default function Placement({ user = null, initialRole = null } = {}) {
                 </div>
               </div>
 
-              {/* Official Prospectus 2027 KPI Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Final Placement CTC</span>
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'rgba(0, 133, 124, 0.12)', color: COLORS.deepTeal }}>
-                      <IndianRupee className="w-5 h-5" />
+              {/* 5 Focused KPI Cards: Batch Total (1st/2nd Yr), Placed, Unplaced, Onboarded, Crashed */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+                {/* 1. Total Batch Students (1st & 2nd Yr) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('All');
+                    setActiveTab('sheet');
+                  }}
+                  className="text-left bg-white rounded-2xl p-4 border border-gray-200/80 shadow-xs hover:shadow-md hover:border-teal-600/40 transition-all"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Total Students</span>
+                    <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'rgba(0, 133, 124, 0.12)', color: COLORS.deepTeal }}>
+                      <Users className="w-4 h-4" />
                     </div>
                   </div>
-                  <div className="mt-3 flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold" style={{ color: COLORS.deepTeal }}>₹{kpis.maxFinal}<span className="text-sm font-bold ml-0.5">LPA</span></span>
-                    <span className="text-xs font-bold px-2 py-0.5 rounded-md" style={{ backgroundColor: 'rgba(164, 210, 51, 0.28)', color: COLORS.forestGreen }}>Highest</span>
-                  </div>
-                  <p className="text-xs text-gray-500 mt-1.5">
-                    Avg <strong>₹{kpis.avgFinal} LPA</strong> • Median <strong>₹{kpis.medianFinal} LPA</strong>
-                  </p>
-                </div>
-
-                <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Summer Internship (SIP)</span>
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'rgba(243, 146, 0, 0.14)', color: COLORS.orange }}>
-                      <Sparkles className="w-5 h-5" />
-                    </div>
-                  </div>
-                  <div className="mt-3 flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold" style={{ color: COLORS.orange }}>₹3.30<span className="text-sm font-bold ml-0.5">L</span></span>
-                    <span className="text-xs font-bold px-2 py-0.5 rounded-md" style={{ backgroundColor: 'rgba(243, 146, 0, 0.16)', color: COLORS.darkBrown }}>Highest Stipend</span>
-                  </div>
-                  <p className="text-xs text-gray-500 mt-1.5">
-                    Avg Total <strong>₹60,000</strong> (8–10 Weeks) • Active Avg ₹{kpis.avgIntern}k/mo
-                  </p>
-                </div>
-
-                <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Students Placed (Sheet)</span>
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'rgba(164, 210, 51, 0.28)', color: COLORS.forestGreen }}>
-                      <UserCheck className="w-5 h-5" />
-                    </div>
-                  </div>
-                  <div className="mt-3 flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold">{kpis.placedCount}<span className="text-base font-semibold text-gray-400"> / {kpis.total}</span></span>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ backgroundColor: 'rgba(164, 210, 51, 0.35)', color: COLORS.forestGreen }}>{kpis.rate}%</span>
-                  </div>
-                  <p className="text-xs text-gray-500 mt-1.5">
-                    Includes <strong>{kpis.ppoCount} PPOs</strong> • 100% Track Record Since 2000
-                  </p>
-                </div>
-
-                <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Companies Onboarded</span>
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'rgba(166, 124, 82, 0.16)', color: COLORS.darkBrown }}>
-                      <Building2 className="w-5 h-5" />
-                    </div>
-                  </div>
-                  <div className="mt-3 flex items-baseline gap-2">
-                    <span className="text-3xl font-extrabold">260+</span>
-                    <span className="text-xs font-bold" style={{ color: COLORS.turquoise }}>{kpis.uniqueCompanies} in Active Filter</span>
-                  </div>
-                  <p className="text-xs text-gray-500 mt-1.5">
-                    MNCs &amp; Fortune 500 across 8 Industry Sectors
-                  </p>
-                </div>
-              </div>
-
-              {/* SPECIALIZATION-WISE PIE CHART CARDS (CLICK ANY CARD TO OPEN STUDENT LIST POPUP) */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-bold">Specialization-Wise Placement Overview (Interactive Pie Charts)</h3>
-                    <p className="text-xs text-gray-500">
-                      Total, Placed &amp; Unplaced breakdown per specialization • Click any card or metric to view the full student list
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleExportSpecCSV}
-                    className="px-3 py-1.5 text-xs font-bold bg-white rounded-xl border border-gray-200 hover:bg-gray-50 flex items-center gap-1"
-                    style={{ color: COLORS.deepTeal }}
-                  >
-                    <Download className="w-3.5 h-3.5" /> Export All Specs CSV
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {specBreakdown.map((sp) => (
-                    <div
-                      key={sp.fullSpec}
-                      onClick={() => setSpecModal({ spec: sp.fullSpec, tab: 'All' })}
-                      className="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-xs hover:shadow-md hover:border-teal-600/50 transition-all cursor-pointer flex flex-col justify-between group"
-                    >
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <div>
-                          <h4 className="text-sm font-extrabold group-hover:underline" style={{ color: COLORS.forestGreen }}>
-                            {sp.fullSpec}
-                          </h4>
-                          <p className="text-[11px] text-gray-500">
-                            {sp.avgCtc ? `Avg Final CTC: ₹${sp.avgCtc} LPA` : 'PGDM Specialization Track'}
-                          </p>
-                        </div>
-                        <span
-                          className="px-2.5 py-0.5 rounded-full text-xs font-extrabold shrink-0"
-                          style={{ backgroundColor: 'rgba(164, 210, 51, 0.28)', color: COLORS.forestGreen }}
-                        >
-                          {sp.pct}% Placed
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-12 gap-3 items-center my-1">
-                        {/* Pie Chart */}
-                        <div className="col-span-5 h-28 relative">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                              <Pie
-                                data={sp.Total > 0 ? sp.pieData : [{ name: 'None', value: 1 }]}
-                                dataKey="value"
-                                nameKey="name"
-                                cx="50%"
-                                cy="50%"
-                                innerRadius={26}
-                                outerRadius={44}
-                                paddingAngle={sp.Placed > 0 && sp.NotPlaced > 0 ? 3 : 0}
-                                stroke="none"
-                              >
-                                {sp.Total > 0 ? (
-                                  <>
-                                    <Cell fill={COLORS.deepTeal} />
-                                    <Cell fill={COLORS.orange} />
-                                  </>
-                                ) : (
-                                  <Cell fill="#e5e7eb" />
-                                )}
-                              </Pie>
-                              <Tooltip
-                                formatter={(val, name) => [`${val} Students`, name]}
-                                contentStyle={{ borderRadius: '10px', fontSize: '11px', padding: '4px 8px' }}
-                              />
-                            </PieChart>
-                          </ResponsiveContainer>
-                          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                            <span className="text-sm font-extrabold" style={{ color: COLORS.charcoal }}>{sp.Total}</span>
-                            <span className="text-[9px] uppercase font-bold text-gray-400">Total</span>
-                          </div>
-                        </div>
-
-                        {/* Metric Pills: Total / Placed / Unplaced */}
-                        <div className="col-span-7 space-y-2">
-                          <div
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSpecModal({ spec: sp.fullSpec, tab: 'All' });
-                            }}
-                            className="flex items-center justify-between px-3 py-1.5 rounded-xl border border-gray-200/80 hover:bg-gray-50"
-                            style={{ backgroundColor: COLORS.canvas }}
-                          >
-                            <span className="text-xs font-semibold text-gray-600">Total Students</span>
-                            <span className="text-sm font-extrabold" style={{ color: COLORS.charcoal }}>{sp.Total}</span>
-                          </div>
-                          <div
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSpecModal({ spec: sp.fullSpec, tab: 'Placed' });
-                            }}
-                            className="flex items-center justify-between px-3 py-1.5 rounded-xl border hover:opacity-90"
-                            style={{ backgroundColor: 'rgba(0, 133, 124, 0.08)', borderColor: 'rgba(0, 133, 124, 0.25)' }}
-                          >
-                            <span className="text-xs font-semibold flex items-center gap-1.5" style={{ color: COLORS.deepTeal }}>
-                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS.deepTeal }} /> Placed
-                            </span>
-                            <span className="text-sm font-extrabold" style={{ color: COLORS.deepTeal }}>{sp.Placed}</span>
-                          </div>
-                          <div
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSpecModal({ spec: sp.fullSpec, tab: 'Unplaced' });
-                            }}
-                            className="flex items-center justify-between px-3 py-1.5 rounded-xl border hover:opacity-90"
-                            style={{ backgroundColor: 'rgba(243, 146, 0, 0.1)', borderColor: 'rgba(243, 146, 0, 0.28)' }}
-                          >
-                            <span className="text-xs font-semibold flex items-center gap-1.5" style={{ color: COLORS.darkBrown }}>
-                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS.orange }} /> Unplaced
-                            </span>
-                            <span className="text-sm font-extrabold" style={{ color: COLORS.orange }}>{sp.NotPlaced}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between text-[11px] font-bold" style={{ color: COLORS.deepTeal }}>
-                        <span>View {sp.short} Student List</span>
-                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* GRAPH 2 & 3: FINAL PLACEMENT CTC RANGES + SUMMER INTERNSHIP STIPEND RANGES WITH EXACT LISTS */}
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                {/* Final Placement CTC Slabs */}
-                <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-bold">Final Placement Package Ranges (CTC in LPA)</h3>
-                      <p className="text-xs text-gray-500">Click any range bar or pill to filter the exact student list &amp; CTC</p>
-                    </div>
-                    <button onClick={handleExportCtcCSV} className="px-3 py-1.5 text-xs font-bold bg-white rounded-xl border border-gray-200 hover:bg-gray-50 flex items-center gap-1" style={{ color: COLORS.deepTeal }}>
-                      <Download className="w-3.5 h-3.5" /> CSV
-                    </button>
-                  </div>
-
-                  <div className="h-52 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={ctcDistribution} margin={{ top: 5, right: 10, left: -18, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                        <XAxis dataKey="id" tick={{ fontSize: 11, fill: '#555' }} />
-                        <YAxis tick={{ fontSize: 11, fill: '#555' }} />
-                        <Tooltip
-                          formatter={(val, name) => [name === 'sharePct' ? `${val}% (Prospectus)` : `${val} Students`, name === 'sharePct' ? 'Official Share' : 'In Sheet']}
-                          contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '12px' }}
-                        />
-                        <Legend wrapperStyle={{ fontSize: '11px' }} />
-                        <Bar
-                          dataKey="sharePct"
-                          name="Official Share (%)"
-                          fill={COLORS.deepTeal}
-                          radius={[6, 6, 0, 0]}
-                          cursor="pointer"
-                          onClick={(data) => data?.id && setSelectedCtcSlab((prev) => (prev === data.id ? 'All' : data.id))}
-                        />
-                        <Bar
-                          dataKey="count"
-                          name="Students in Sheet"
-                          fill={COLORS.limeGreen}
-                          radius={[6, 6, 0, 0]}
-                          cursor="pointer"
-                          onClick={(data) => data?.id && setSelectedCtcSlab((prev) => (prev === data.id ? 'All' : data.id))}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      onClick={() => setSelectedCtcSlab('All')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold ${selectedCtcSlab === 'All' ? 'text-white' : 'bg-gray-100 text-gray-600'}`}
-                      style={selectedCtcSlab === 'All' ? { backgroundColor: COLORS.deepTeal } : undefined}
-                    >
-                      All ({ctcDistribution.reduce((a, b) => a + b.count, 0)})
-                    </button>
-                    {ctcDistribution.map((b) => (
-                      <button
-                        key={b.id}
-                        onClick={() => setSelectedCtcSlab(b.id)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold ${selectedCtcSlab === b.id ? 'text-white' : 'bg-gray-100 text-gray-600'}`}
-                        style={selectedCtcSlab === b.id ? { backgroundColor: COLORS.forestGreen } : undefined}
-                      >
-                        {b.id}L ({b.count})
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="border border-gray-200/80 rounded-xl overflow-hidden max-h-60 overflow-y-auto">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead className="sticky top-0 z-10">
-                        <tr className="border-b border-gray-200 text-[10px] font-bold uppercase text-gray-500" style={{ backgroundColor: COLORS.canvas }}>
-                          <th className="py-2 px-3">Student</th>
-                          <th className="py-2 px-2">Campus &amp; Spec</th>
-                          <th className="py-2 px-2">Company</th>
-                          <th className="py-2 px-3 text-right">Exact CTC</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {ctcDistribution
-                          .filter((b) => selectedCtcSlab === 'All' || b.id === selectedCtcSlab)
-                          .flatMap((b) => b.students)
-                          .map((s) => (
-                            <tr key={s.id} onClick={() => setSelectedStudentDrawerId(s.id)} className="hover:bg-gray-50 cursor-pointer">
-                              <td className="py-2 px-3 font-bold">
-                                {s.name}
-                                <span className="block text-[10px] font-normal text-gray-400">{s.hometown} • {s.offerType}</span>
-                              </td>
-                              <td className="py-2 px-2 text-gray-600">
-                                {s.campus}
-                                <span className="block text-[10px] text-gray-400">{getBranchLabel(s)}</span>
-                              </td>
-                              <td className="py-2 px-2 font-semibold">{s.placedCompany}</td>
-                              <td className="py-2 px-3 text-right font-extrabold" style={{ color: COLORS.deepTeal }}>
-                                ₹{Number(s.packageVal).toFixed(2)} LPA
-                              </td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Summer Internship Stipend Slabs */}
-                <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-bold">Summer Internship Stipend Ranges (₹0 – ₹1L+/mo)</h3>
-                      <p className="text-xs text-gray-500">Click any stipend bracket to view interns &amp; exact monthly stipend</p>
-                    </div>
-                    <button onClick={handleExportStipendCSV} className="px-3 py-1.5 text-xs font-bold bg-white rounded-xl border border-gray-200 hover:bg-gray-50 flex items-center gap-1" style={{ color: COLORS.orange }}>
-                      <Download className="w-3.5 h-3.5" /> CSV
-                    </button>
-                  </div>
-
-                  <div className="h-52 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={stipendDistribution} margin={{ top: 5, right: 10, left: -18, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                        <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#555' }} />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#555' }} />
-                        <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '12px' }} />
-                        <Bar
-                          dataKey="count"
-                          name="Interns Placed"
-                          fill={COLORS.orange}
-                          radius={[6, 6, 0, 0]}
-                          cursor="pointer"
-                          onClick={(data) => data?.id && setSelectedStipendSlab((prev) => (prev === data.id ? 'All' : data.id))}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      onClick={() => setSelectedStipendSlab('All')}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold ${selectedStipendSlab === 'All' ? 'text-white' : 'bg-gray-100 text-gray-600'}`}
-                      style={selectedStipendSlab === 'All' ? { backgroundColor: COLORS.orange } : undefined}
-                    >
-                      All ({stipendDistribution.reduce((a, b) => a + b.count, 0)})
-                    </button>
-                    {stipendDistribution.map((b) => (
-                      <button
-                        key={b.id}
-                        onClick={() => setSelectedStipendSlab(b.id)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold ${selectedStipendSlab === b.id ? 'text-white' : 'bg-gray-100 text-gray-600'}`}
-                        style={selectedStipendSlab === b.id ? { backgroundColor: COLORS.darkBrown } : undefined}
-                      >
-                        {b.id} ({b.count})
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="border border-gray-200/80 rounded-xl overflow-hidden max-h-60 overflow-y-auto">
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead className="sticky top-0 z-10">
-                        <tr className="border-b border-gray-200 text-[10px] font-bold uppercase text-gray-500" style={{ backgroundColor: COLORS.canvas }}>
-                          <th className="py-2 px-3">Intern</th>
-                          <th className="py-2 px-2">Campus &amp; Spec</th>
-                          <th className="py-2 px-2">Company</th>
-                          <th className="py-2 px-3 text-right">Exact Stipend</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100">
-                        {stipendDistribution
-                          .filter((b) => selectedStipendSlab === 'All' || b.id === selectedStipendSlab)
-                          .flatMap((b) => b.students)
-                          .map((s) => (
-                            <tr key={s.id} onClick={() => setSelectedStudentDrawerId(s.id)} className="hover:bg-gray-50 cursor-pointer">
-                              <td className="py-2 px-3 font-bold">
-                                {s.name}
-                                <span className="block text-[10px] font-normal text-gray-400">{s.hometown}</span>
-                              </td>
-                              <td className="py-2 px-2 text-gray-600">
-                                {s.campus}
-                                <span className="block text-[10px] text-gray-400">{getBranchLabel(s)}</span>
-                              </td>
-                              <td className="py-2 px-2 font-semibold">{s.placedCompany}</td>
-                              <td className="py-2 px-3 text-right font-extrabold" style={{ color: COLORS.orange }}>
-                                ₹{s.packageVal}k / mo
-                              </td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-              {/* GRAPH 4 & 5: 16-YEAR COMPENSATION GROWTH + OFFICIAL MAJOR RECRUITMENT SECTOR SHARE */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                <div className="lg:col-span-7 bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                    <div>
-                      <h3 className="text-base font-bold">Compensation Growth on Campus (16-Year Status)</h3>
-                      <p className="text-xs text-gray-500">Official Prospectus 2027 Average vs Highest CTC trend (in ₹ LPA)</p>
-                    </div>
-                    <span className="px-2.5 py-1 rounded-lg text-xs font-bold" style={{ backgroundColor: 'rgba(0, 133, 124, 0.1)', color: COLORS.deepTeal }}>
-                      Up to ₹32 LPA (Work-Ex)
+                  <p className="text-3xl font-extrabold mt-2.5" style={{ color: COLORS.charcoal }}>{kpis.total}</p>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold" style={{ backgroundColor: 'rgba(56, 178, 166, 0.16)', color: COLORS.forestGreen }}>
+                      1st Yr: {kpis.year1Count}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold" style={{ backgroundColor: 'rgba(0, 133, 124, 0.12)', color: COLORS.deepTeal }}>
+                      2nd Yr: {kpis.year2Count}
                     </span>
                   </div>
-                  <div className="h-64 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={HISTORICAL_COMPENSATION} margin={{ top: 5, right: 12, left: -16, bottom: 5 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                        <XAxis dataKey="batch" tick={{ fontSize: 10, fill: '#555' }} />
-                        <YAxis tick={{ fontSize: 11, fill: '#555' }} />
-                        <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '12px' }} />
-                        <Legend wrapperStyle={{ fontSize: '12px' }} />
-                        <Bar dataKey="Average" name="Average CTC (LPA)" fill={COLORS.deepTeal} radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="Highest" name="Highest CTC (LPA)" fill={COLORS.orange} radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
+                </button>
 
-                {/* Official Major Recruitment Sector Share (Prospectus Page 16) */}
-                <div className="lg:col-span-5 bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs">
-                  <div className="mb-3">
-                    <h3 className="text-base font-bold">Major Recruitment Sector Share (%)</h3>
-                    <p className="text-xs text-gray-500">Official ISB&amp;M Prospectus 2027 industry distribution</p>
+                {/* 2. Placed Students */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('Placed');
+                    setActiveTab('sheet');
+                  }}
+                  className="text-left bg-white rounded-2xl p-4 border border-gray-200/80 shadow-xs hover:shadow-md hover:border-lime-500/60 transition-all"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Placed</span>
+                    <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'rgba(164, 210, 51, 0.28)', color: COLORS.forestGreen }}>
+                      <UserCheck className="w-4 h-4" />
+                    </div>
                   </div>
-                  <div className="h-64 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={OFFICIAL_SECTOR_SHARE} layout="vertical" margin={{ top: 2, right: 20, left: 20, bottom: 2 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
-                        <XAxis type="number" unit="%" tick={{ fontSize: 10, fill: '#555' }} />
-                        <YAxis dataKey="sector" type="category" width={120} tick={{ fontSize: 10, fill: '#333' }} />
-                        <Tooltip formatter={(v) => [`${v}%`, 'Sector Share']} contentStyle={{ borderRadius: '12px', fontSize: '12px' }} />
-                        <Bar dataKey="share" fill={COLORS.deepTeal} radius={[0, 6, 6, 0]}>
-                          {OFFICIAL_SECTOR_SHARE.map((_, idx) => (
-                            <Cell key={idx} fill={CHART_PALETTE[idx % CHART_PALETTE.length]} />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
+                  <div className="mt-2.5 flex items-baseline gap-2">
+                    <span className="text-3xl font-extrabold" style={{ color: COLORS.deepTeal }}>{kpis.placedCount}</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={{ backgroundColor: 'rgba(164, 210, 51, 0.3)', color: COLORS.forestGreen }}>
+                      {kpis.rate}%
+                    </span>
                   </div>
-                </div>
+                  <p className="text-[11px] text-gray-500 mt-2">
+                    1st Yr: <strong>{kpis.placedYear1}</strong> • 2nd Yr: <strong>{kpis.placedYear2}</strong> ({kpis.ppoCount} PPO)
+                  </p>
+                </button>
+
+                {/* 3. Unplaced Students */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('All Unplaced');
+                    setActiveTab('sheet');
+                  }}
+                  className="text-left bg-white rounded-2xl p-4 border border-gray-200/80 shadow-xs hover:shadow-md hover:border-amber-500/50 transition-all"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Unplaced</span>
+                    <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'rgba(243, 146, 0, 0.14)', color: COLORS.orange }}>
+                      <UserX className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <div className="mt-2.5 flex items-baseline gap-2">
+                    <span className="text-3xl font-extrabold" style={{ color: COLORS.orange }}>{kpis.unplacedCount}</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold" style={{ backgroundColor: 'rgba(243, 146, 0, 0.14)', color: COLORS.darkBrown }}>
+                      {kpis.unplacedRate}%
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-500 mt-2">
+                    1st Yr: <strong>{kpis.unplacedYear1}</strong> • 2nd Yr: <strong>{kpis.unplacedYear2}</strong>
+                  </p>
+                </button>
+
+                {/* 4. Onboarded Companies */}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('recruiters')}
+                  className="text-left bg-white rounded-2xl p-4 border border-gray-200/80 shadow-xs hover:shadow-md hover:border-teal-600/40 transition-all"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500">Onboarded Cos.</span>
+                    <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'rgba(166, 124, 82, 0.16)', color: COLORS.darkBrown }}>
+                      <Building2 className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-extrabold mt-2.5" style={{ color: COLORS.forestGreen }}>{kpis.uniqueCompanies}</p>
+                  <p className="text-[11px] text-gray-500 mt-2">
+                    <strong>{kpis.hiredCompaniesCount}</strong> Hired • {kpis.drivesCount} Drives Listed
+                  </p>
+                </button>
+
+                {/* 5. Crashed Companies (0 Students Taken) */}
+                <button
+                  type="button"
+                  onClick={() => setDashboardSubTab('crashed')}
+                  className="text-left bg-white rounded-2xl p-4 border shadow-xs hover:shadow-md transition-all"
+                  style={{ borderColor: kpis.crashedCount > 0 ? 'rgba(122, 73, 30, 0.35)' : '#e5e7eb' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: COLORS.darkBrown }}>Crashed Cos.</span>
+                    <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style={{ backgroundColor: 'rgba(122, 73, 30, 0.12)', color: COLORS.darkBrown }}>
+                      <AlertTriangle className="w-4 h-4" />
+                    </div>
+                  </div>
+                  <div className="mt-2.5 flex items-baseline gap-2">
+                    <span className="text-3xl font-extrabold" style={{ color: COLORS.darkBrown }}>{kpis.crashedCount}</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold" style={{ backgroundColor: 'rgba(122, 73, 30, 0.12)', color: COLORS.darkBrown }}>
+                      0 Hired
+                    </span>
+                  </div>
+                  <p className="text-[11px] mt-2 font-semibold" style={{ color: COLORS.orange }}>
+                    No student selected → View list
+                  </p>
+                </button>
               </div>
 
-              {/* GRAPH 5: OFFICIAL BATCH PROFILE & DUAL SPECIALIZATION MIX (BROCHURE 2026-27 PAGES 28-31) */}
-              <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-base font-bold">Official Batch Profile &amp; Dual Specialisation Mix</h3>
-                    <p className="text-xs text-gray-500">From ISB&amp;M Recruiter's Handbook 2026–27 (Pages 28–31) • Business Analytics opted as 2nd specialization</p>
+              {/* Clean Sub-Tab Navigation (Separates Sections So Dashboard Is Never Overcrowded) */}
+              <div className="bg-white p-1.5 rounded-2xl border border-gray-200/80 shadow-xs flex flex-wrap gap-1.5">
+                {[
+                  { id: 'specializations', label: 'Specialization Pie Charts', icon: PieChartIcon },
+                  { id: 'packages', label: 'CTC & Stipend Ranges', icon: IndianRupee },
+                  { id: 'trends', label: 'Trends & Sector Share', icon: BarChart3 },
+                  { id: 'batch', label: 'Batch Profile & Mix', icon: Users },
+                  { id: 'crashed', label: `Crashed Companies (${kpis.crashedCount})`, icon: AlertTriangle },
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  const active = dashboardSubTab === tab.id;
+                  const isCrashedTab = tab.id === 'crashed';
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setDashboardSubTab(tab.id)}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                        active ? 'text-white shadow-xs' : 'text-gray-600 hover:bg-gray-100'
+                      }`}
+                      style={
+                        active
+                          ? { backgroundColor: isCrashedTab ? COLORS.darkBrown : COLORS.deepTeal }
+                          : undefined
+                      }
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* SUB-TAB 1: SPECIALIZATION-WISE SOLID CIRCLE PIE CHART CARDS */}
+              {dashboardSubTab === 'specializations' && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-bold">Specialization-Wise Placement Overview</h3>
+                      <p className="text-xs text-gray-500">
+                        Solid pie charts showing Placed vs Unplaced • Click any card or count row to open the student list popup
+                      </p>
+                    </div>
+                    <button
+                      onClick={handleExportSpecCSV}
+                      className="px-3 py-1.5 text-xs font-bold bg-white rounded-xl border border-gray-200 hover:bg-gray-50 flex items-center gap-1.5"
+                      style={{ color: COLORS.deepTeal }}
+                    >
+                      <Download className="w-3.5 h-3.5" /> Export All Specs CSV
+                    </button>
                   </div>
-                  <div className="flex items-center gap-1 p-1 rounded-xl border border-gray-200" style={{ backgroundColor: COLORS.canvas }}>
-                    {['Batch 2025-27', 'Batch 2026-28 (SIP)'].map((k) => (
-                      <button
-                        key={k}
-                        onClick={() => setBatchProfileKey(k)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${batchProfileKey === k ? 'text-white shadow-xs' : 'text-gray-600'}`}
-                        style={batchProfileKey === k ? { backgroundColor: COLORS.deepTeal } : undefined}
-                      >
-                        {k} ({OFFICIAL_BATCH_PROFILES[k].total})
-                      </button>
-                    ))}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                    {specBreakdown.map((sp) => {
+                      const chartSlices =
+                        sp.Total > 0 ? sp.pieData : [{ name: 'Empty', value: 1, fill: '#e5e7eb' }];
+                      return (
+                        <div
+                          key={sp.fullSpec}
+                          onClick={() => setSpecModal({ spec: sp.fullSpec, tab: 'All' })}
+                          className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs hover:shadow-md hover:border-teal-600/50 transition-all cursor-pointer flex flex-col justify-between group"
+                        >
+                          <div className="flex items-start justify-between gap-2 mb-3">
+                            <div>
+                              <h4 className="text-sm font-extrabold group-hover:underline" style={{ color: COLORS.forestGreen }}>
+                                {sp.fullSpec}
+                              </h4>
+                              <p className="text-[11px] text-gray-500">
+                                {sp.avgCtc ? `Avg Final CTC: ₹${sp.avgCtc} LPA` : 'PGDM Specialization Track'}
+                              </p>
+                            </div>
+                            <span
+                              className="px-2.5 py-0.5 rounded-full text-xs font-extrabold shrink-0"
+                              style={{ backgroundColor: 'rgba(164, 210, 51, 0.28)', color: COLORS.forestGreen }}
+                            >
+                              {sp.pct}% Placed
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-12 gap-3 items-center my-1">
+                            {/* Solid Circle Pie Chart (No Ring / No innerRadius) */}
+                            <div className="col-span-5 h-32">
+                              <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                  <Pie
+                                    data={chartSlices}
+                                    dataKey="value"
+                                    nameKey="name"
+                                    cx="50%"
+                                    cy="50%"
+                                    outerRadius={48}
+                                    paddingAngle={0}
+                                    stroke={sp.Placed > 0 && sp.NotPlaced > 0 ? '#FFFFFF' : 'none'}
+                                    strokeWidth={1.5}
+                                  >
+                                    {chartSlices.map((slice) => (
+                                      <Cell key={slice.name} fill={slice.fill} />
+                                    ))}
+                                  </Pie>
+                                  {sp.Total > 0 && (
+                                    <Tooltip
+                                      formatter={(val, name) => [`${val} Students`, name]}
+                                      contentStyle={{ borderRadius: '10px', fontSize: '11px', padding: '4px 8px' }}
+                                    />
+                                  )}
+                                </PieChart>
+                              </ResponsiveContainer>
+                            </div>
+
+                            {/* Metric Pills: Total / Placed / Unplaced */}
+                            <div className="col-span-7 space-y-2">
+                              <div
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSpecModal({ spec: sp.fullSpec, tab: 'All' });
+                                }}
+                                className="flex items-center justify-between px-3 py-1.5 rounded-xl border border-gray-200/80 hover:bg-gray-50"
+                                style={{ backgroundColor: COLORS.canvas }}
+                              >
+                                <span className="text-xs font-semibold text-gray-600">Total</span>
+                                <span className="text-sm font-extrabold" style={{ color: COLORS.charcoal }}>{sp.Total}</span>
+                              </div>
+                              <div
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSpecModal({ spec: sp.fullSpec, tab: 'Placed' });
+                                }}
+                                className="flex items-center justify-between px-3 py-1.5 rounded-xl border hover:opacity-90"
+                                style={{ backgroundColor: 'rgba(0, 133, 124, 0.08)', borderColor: 'rgba(0, 133, 124, 0.25)' }}
+                              >
+                                <span className="text-xs font-semibold flex items-center gap-1.5" style={{ color: COLORS.deepTeal }}>
+                                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS.deepTeal }} /> Placed
+                                </span>
+                                <span className="text-sm font-extrabold" style={{ color: COLORS.deepTeal }}>{sp.Placed}</span>
+                              </div>
+                              <div
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSpecModal({ spec: sp.fullSpec, tab: 'Unplaced' });
+                                }}
+                                className="flex items-center justify-between px-3 py-1.5 rounded-xl border hover:opacity-90"
+                                style={{ backgroundColor: 'rgba(243, 146, 0, 0.1)', borderColor: 'rgba(243, 146, 0, 0.28)' }}
+                              >
+                                <span className="text-xs font-semibold flex items-center gap-1.5" style={{ color: COLORS.darkBrown }}>
+                                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: COLORS.orange }} /> Unplaced
+                                </span>
+                                <span className="text-sm font-extrabold" style={{ color: COLORS.orange }}>{sp.NotPlaced}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between text-[11px] font-bold" style={{ color: COLORS.deepTeal }}>
+                            <span>Open {sp.short} Student List</span>
+                            <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-1" />
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
+              )}
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
-                  {/* Campus Split */}
-                  <div className="space-y-3">
-                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400">4-Campus Strength ({activeBatchProfile.total} Students)</p>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {activeBatchProfile.campuses.map((c) => (
-                        <div key={c.campus} className="p-3 rounded-xl border border-gray-200/80" style={{ backgroundColor: COLORS.canvas }}>
-                          <p className="text-[11px] font-semibold text-gray-500">{c.campus}</p>
-                          <p className="text-xl font-extrabold mt-0.5" style={{ color: COLORS.deepTeal }}>{c.count}</p>
-                        </div>
+              {/* SUB-TAB 2: FINAL PLACEMENT CTC RANGES + SUMMER INTERNSHIP STIPEND RANGES */}
+              {dashboardSubTab === 'packages' && (
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                  {/* Final Placement CTC Slabs */}
+                  <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-base font-bold">Final Placement Package Ranges (CTC in LPA)</h3>
+                        <p className="text-xs text-gray-500">Click any range bar or pill to view exact students &amp; CTC</p>
+                      </div>
+                      <button onClick={handleExportCtcCSV} className="px-3 py-1.5 text-xs font-bold bg-white rounded-xl border border-gray-200 hover:bg-gray-50 flex items-center gap-1" style={{ color: COLORS.deepTeal }}>
+                        <Download className="w-3.5 h-3.5" /> CSV
+                      </button>
+                    </div>
+
+                    <div className="h-56 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={ctcDistribution} margin={{ top: 5, right: 10, left: -18, bottom: 5 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                          <XAxis dataKey="id" tick={{ fontSize: 11, fill: '#555' }} />
+                          <YAxis tick={{ fontSize: 11, fill: '#555' }} />
+                          <Tooltip
+                            formatter={(val, name) => [name === 'sharePct' || name === 'Official Share (%)' ? `${val}% (Prospectus)` : `${val} Students`, name === 'sharePct' ? 'Official Share' : name]}
+                            contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '12px' }}
+                          />
+                          <Legend wrapperStyle={{ fontSize: '11px' }} />
+                          <Bar
+                            dataKey="sharePct"
+                            name="Official Share (%)"
+                            fill={COLORS.deepTeal}
+                            radius={[6, 6, 0, 0]}
+                            cursor="pointer"
+                            onClick={(data) => {
+                              const id = data?.id || data?.payload?.id;
+                              if (id) setSelectedCtcSlab((prev) => (prev === id ? 'All' : id));
+                            }}
+                          />
+                          <Bar
+                            dataKey="count"
+                            name="Students in Sheet"
+                            fill={COLORS.limeGreen}
+                            radius={[6, 6, 0, 0]}
+                            cursor="pointer"
+                            onClick={(data) => {
+                              const id = data?.id || data?.payload?.id;
+                              if (id) setSelectedCtcSlab((prev) => (prev === id ? 'All' : id));
+                            }}
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        onClick={() => setSelectedCtcSlab('All')}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold ${selectedCtcSlab === 'All' ? 'text-white' : 'bg-gray-100 text-gray-600'}`}
+                        style={selectedCtcSlab === 'All' ? { backgroundColor: COLORS.deepTeal } : undefined}
+                      >
+                        All ({ctcDistribution.reduce((a, b) => a + b.count, 0)})
+                      </button>
+                      {ctcDistribution.map((b) => (
+                        <button
+                          key={b.id}
+                          onClick={() => setSelectedCtcSlab(b.id)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold ${selectedCtcSlab === b.id ? 'text-white' : 'bg-gray-100 text-gray-600'}`}
+                          style={selectedCtcSlab === b.id ? { backgroundColor: COLORS.forestGreen } : undefined}
+                        >
+                          {b.id}L ({b.count})
+                        </button>
                       ))}
                     </div>
-                    <div className="flex items-center justify-between text-xs p-3 rounded-xl border border-gray-100" style={{ backgroundColor: COLORS.canvas }}>
-                      <span>Male: <strong>{activeBatchProfile.male}</strong> • Female: <strong>{activeBatchProfile.female}</strong></span>
-                      <span>Work-Ex: <strong>{activeBatchProfile.workEx}</strong> • Freshers: <strong>{activeBatchProfile.freshers}</strong></span>
+
+                    <div className="border border-gray-200/80 rounded-xl overflow-hidden max-h-64 overflow-y-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="sticky top-0 z-10">
+                          <tr className="border-b border-gray-200 text-[10px] font-bold uppercase text-gray-500" style={{ backgroundColor: COLORS.canvas }}>
+                            <th className="py-2 px-3">Student</th>
+                            <th className="py-2 px-2">Campus &amp; Spec</th>
+                            <th className="py-2 px-2">Company</th>
+                            <th className="py-2 px-3 text-right">Exact CTC</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {ctcDistribution
+                            .filter((b) => selectedCtcSlab === 'All' || b.id === selectedCtcSlab)
+                            .flatMap((b) => b.students)
+                            .map((s) => (
+                              <tr key={s.id} onClick={() => setSelectedStudentDrawerId(s.id)} className="hover:bg-gray-50 cursor-pointer">
+                                <td className="py-2 px-3 font-bold">
+                                  {s.name}
+                                  <span className="block text-[10px] font-normal text-gray-400">{s.hometown} • {s.offerType}</span>
+                                </td>
+                                <td className="py-2 px-2 text-gray-600">
+                                  {s.campus}
+                                  <span className="block text-[10px] text-gray-400">{getBranchLabel(s)}</span>
+                                </td>
+                                <td className="py-2 px-2 font-semibold">{s.placedCompany}</td>
+                                <td className="py-2 px-3 text-right font-extrabold" style={{ color: COLORS.deepTeal }}>
+                                  ₹{Number(s.packageVal).toFixed(2)} LPA
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
 
-                  {/* First Specialisation (Major) Donut */}
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400 text-center mb-2">First Specialisation (Major %)</p>
-                    <div className="h-52 w-full">
+                  {/* Summer Internship Stipend Slabs */}
+                  <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-base font-bold">Summer Internship Stipend Ranges (₹0 – ₹1L+/mo)</h3>
+                        <p className="text-xs text-gray-500">Click any stipend bracket to view interns &amp; exact monthly stipend</p>
+                      </div>
+                      <button onClick={handleExportStipendCSV} className="px-3 py-1.5 text-xs font-bold bg-white rounded-xl border border-gray-200 hover:bg-gray-50 flex items-center gap-1" style={{ color: COLORS.orange }}>
+                        <Download className="w-3.5 h-3.5" /> CSV
+                      </button>
+                    </div>
+
+                    <div className="h-56 w-full">
                       <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie data={activeBatchProfile.majorMix} dataKey="value" nameKey="name" innerRadius={46} outerRadius={74} paddingAngle={2}>
-                            {activeBatchProfile.majorMix.map((_, idx) => (
-                              <Cell key={idx} fill={CHART_PALETTE[idx % CHART_PALETTE.length]} />
+                        <BarChart data={stipendDistribution} margin={{ top: 5, right: 10, left: -18, bottom: 5 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                          <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#555' }} />
+                          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#555' }} />
+                          <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '12px' }} />
+                          <Bar
+                            dataKey="count"
+                            name="Interns Placed"
+                            fill={COLORS.orange}
+                            radius={[6, 6, 0, 0]}
+                            cursor="pointer"
+                            onClick={(data) => {
+                              const id = data?.id || data?.payload?.id;
+                              if (id) setSelectedStipendSlab((prev) => (prev === id ? 'All' : id));
+                            }}
+                          />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        onClick={() => setSelectedStipendSlab('All')}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold ${selectedStipendSlab === 'All' ? 'text-white' : 'bg-gray-100 text-gray-600'}`}
+                        style={selectedStipendSlab === 'All' ? { backgroundColor: COLORS.orange } : undefined}
+                      >
+                        All ({stipendDistribution.reduce((a, b) => a + b.count, 0)})
+                      </button>
+                      {stipendDistribution.map((b) => (
+                        <button
+                          key={b.id}
+                          onClick={() => setSelectedStipendSlab(b.id)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold ${selectedStipendSlab === b.id ? 'text-white' : 'bg-gray-100 text-gray-600'}`}
+                          style={selectedStipendSlab === b.id ? { backgroundColor: COLORS.darkBrown } : undefined}
+                        >
+                          {b.id} ({b.count})
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="border border-gray-200/80 rounded-xl overflow-hidden max-h-64 overflow-y-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="sticky top-0 z-10">
+                          <tr className="border-b border-gray-200 text-[10px] font-bold uppercase text-gray-500" style={{ backgroundColor: COLORS.canvas }}>
+                            <th className="py-2 px-3">Intern</th>
+                            <th className="py-2 px-2">Campus &amp; Spec</th>
+                            <th className="py-2 px-2">Company</th>
+                            <th className="py-2 px-3 text-right">Exact Stipend</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {stipendDistribution
+                            .filter((b) => selectedStipendSlab === 'All' || b.id === selectedStipendSlab)
+                            .flatMap((b) => b.students)
+                            .map((s) => (
+                              <tr key={s.id} onClick={() => setSelectedStudentDrawerId(s.id)} className="hover:bg-gray-50 cursor-pointer">
+                                <td className="py-2 px-3 font-bold">
+                                  {s.name}
+                                  <span className="block text-[10px] font-normal text-gray-400">{s.hometown}</span>
+                                </td>
+                                <td className="py-2 px-2 text-gray-600">
+                                  {s.campus}
+                                  <span className="block text-[10px] text-gray-400">{getBranchLabel(s)}</span>
+                                </td>
+                                <td className="py-2 px-2 font-semibold">{s.placedCompany}</td>
+                                <td className="py-2 px-3 text-right font-extrabold" style={{ color: COLORS.orange }}>
+                                  ₹{s.packageVal}k / mo
+                                </td>
+                              </tr>
                             ))}
-                          </Pie>
-                          <Tooltip formatter={(v) => [`${v}%`, 'Major Share']} contentStyle={{ borderRadius: '10px', fontSize: '12px' }} />
-                          <Legend wrapperStyle={{ fontSize: '10px' }} />
-                        </PieChart>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SUB-TAB 3: 16-YEAR COMPENSATION GROWTH & SECTOR SHARE */}
+              {dashboardSubTab === 'trends' && (
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                  <div className="lg:col-span-7 bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                      <div>
+                        <h3 className="text-base font-bold">Compensation Growth on Campus (16-Year Status)</h3>
+                        <p className="text-xs text-gray-500">Official Prospectus 2027 Average vs Highest CTC trend (in ₹ LPA)</p>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-lg text-xs font-bold" style={{ backgroundColor: 'rgba(0, 133, 124, 0.1)', color: COLORS.deepTeal }}>
+                        Up to ₹32 LPA (Work-Ex)
+                      </span>
+                    </div>
+                    <div className="h-72 w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={HISTORICAL_COMPENSATION} margin={{ top: 5, right: 12, left: -16, bottom: 5 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                          <XAxis dataKey="batch" tick={{ fontSize: 10, fill: '#555' }} />
+                          <YAxis tick={{ fontSize: 11, fill: '#555' }} />
+                          <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '12px' }} />
+                          <Legend wrapperStyle={{ fontSize: '12px' }} />
+                          <Bar dataKey="Average" name="Average CTC (LPA)" fill={COLORS.deepTeal} radius={[4, 4, 0, 0]} />
+                          <Bar dataKey="Highest" name="Highest CTC (LPA)" fill={COLORS.orange} radius={[4, 4, 0, 0]} />
+                        </BarChart>
                       </ResponsiveContainer>
                     </div>
                   </div>
 
-                  {/* Second Specialisation (Minor) Donut */}
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400 text-center mb-2">Second Specialisation (Minor %)</p>
-                    <div className="h-52 w-full">
+                  <div className="lg:col-span-5 bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs">
+                    <div className="mb-4">
+                      <h3 className="text-base font-bold">Major Recruitment Sector Share (%)</h3>
+                      <p className="text-xs text-gray-500">Official ISB&amp;M Prospectus 2027 industry distribution</p>
+                    </div>
+                    <div className="h-72 w-full">
                       <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie data={activeBatchProfile.minorMix} dataKey="value" nameKey="name" innerRadius={46} outerRadius={74} paddingAngle={2}>
-                            {activeBatchProfile.minorMix.map((_, idx) => (
-                              <Cell key={idx} fill={CHART_PALETTE[(idx + 2) % CHART_PALETTE.length]} />
+                        <BarChart data={OFFICIAL_SECTOR_SHARE} layout="vertical" margin={{ top: 2, right: 20, left: 20, bottom: 2 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
+                          <XAxis type="number" unit="%" tick={{ fontSize: 10, fill: '#555' }} />
+                          <YAxis dataKey="sector" type="category" width={120} tick={{ fontSize: 10, fill: '#333' }} />
+                          <Tooltip formatter={(v) => [`${v}%`, 'Sector Share']} contentStyle={{ borderRadius: '12px', fontSize: '12px' }} />
+                          <Bar dataKey="share" fill={COLORS.deepTeal} radius={[0, 6, 6, 0]}>
+                            {OFFICIAL_SECTOR_SHARE.map((_, idx) => (
+                              <Cell key={idx} fill={CHART_PALETTE[idx % CHART_PALETTE.length]} />
                             ))}
-                          </Pie>
-                          <Tooltip formatter={(v) => [`${v}%`, 'Minor Share']} contentStyle={{ borderRadius: '10px', fontSize: '12px' }} />
-                          <Legend wrapperStyle={{ fontSize: '10px' }} />
-                        </PieChart>
+                          </Bar>
+                        </BarChart>
                       </ResponsiveContainer>
                     </div>
                   </div>
                 </div>
-              </div>
+              )}
+
+              {/* SUB-TAB 4: BATCH PROFILE & DUAL SPECIALISATION MIX (SOLID CIRCLE PIE CHARTS) */}
+              {dashboardSubTab === 'batch' && (
+                <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-xs space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-base font-bold">Official Batch Profile &amp; Dual Specialisation Mix</h3>
+                      <p className="text-xs text-gray-500">From ISB&amp;M Recruiter's Handbook 2026–27 • Business Analytics opted as 2nd specialization</p>
+                    </div>
+                    <div className="flex items-center gap-1 p-1 rounded-xl border border-gray-200" style={{ backgroundColor: COLORS.canvas }}>
+                      {['Batch 2025-27', 'Batch 2026-28 (SIP)'].map((k) => (
+                        <button
+                          key={k}
+                          onClick={() => setBatchProfileKey(k)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${batchProfileKey === k ? 'text-white shadow-xs' : 'text-gray-600'}`}
+                          style={batchProfileKey === k ? { backgroundColor: COLORS.deepTeal } : undefined}
+                        >
+                          {k} ({OFFICIAL_BATCH_PROFILES[k].total})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+                    <div className="space-y-3">
+                      <p className="text-xs font-bold uppercase tracking-wider text-gray-400">4-Campus Strength ({activeBatchProfile.total} Students)</p>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {activeBatchProfile.campuses.map((c) => (
+                          <div key={c.campus} className="p-3 rounded-xl border border-gray-200/80" style={{ backgroundColor: COLORS.canvas }}>
+                            <p className="text-[11px] font-semibold text-gray-500">{c.campus}</p>
+                            <p className="text-xl font-extrabold mt-0.5" style={{ color: COLORS.deepTeal }}>{c.count}</p>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs p-3 rounded-xl border border-gray-100" style={{ backgroundColor: COLORS.canvas }}>
+                        <span>Male: <strong>{activeBatchProfile.male}</strong> • Female: <strong>{activeBatchProfile.female}</strong></span>
+                        <span>Work-Ex: <strong>{activeBatchProfile.workEx}</strong> • Freshers: <strong>{activeBatchProfile.freshers}</strong></span>
+                      </div>
+                    </div>
+
+                    {/* First Specialisation (Major) — Solid Circle Pie Chart */}
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-gray-400 text-center mb-2">First Specialisation (Major %)</p>
+                      <div className="h-60 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={activeBatchProfile.majorMix}
+                              dataKey="value"
+                              nameKey="name"
+                              cx="50%"
+                              cy="50%"
+                              outerRadius={78}
+                              paddingAngle={0}
+                              stroke="#FFFFFF"
+                              strokeWidth={1.5}
+                            >
+                              {activeBatchProfile.majorMix.map((_, idx) => (
+                                <Cell key={idx} fill={CHART_PALETTE[idx % CHART_PALETTE.length]} />
+                              ))}
+                            </Pie>
+                            <Tooltip formatter={(v) => [`${v}%`, 'Major Share']} contentStyle={{ borderRadius: '10px', fontSize: '12px' }} />
+                            <Legend wrapperStyle={{ fontSize: '10px' }} />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+
+                    {/* Second Specialisation (Minor) — Solid Circle Pie Chart */}
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-gray-400 text-center mb-2">Second Specialisation (Minor %)</p>
+                      <div className="h-60 w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <PieChart>
+                            <Pie
+                              data={activeBatchProfile.minorMix}
+                              dataKey="value"
+                              nameKey="name"
+                              cx="50%"
+                              cy="50%"
+                              outerRadius={78}
+                              paddingAngle={0}
+                              stroke="#FFFFFF"
+                              strokeWidth={1.5}
+                            >
+                              {activeBatchProfile.minorMix.map((_, idx) => (
+                                <Cell key={idx} fill={CHART_PALETTE[(idx + 2) % CHART_PALETTE.length]} />
+                              ))}
+                            </Pie>
+                            <Tooltip formatter={(v) => [`${v}%`, 'Minor Share']} contentStyle={{ borderRadius: '10px', fontSize: '12px' }} />
+                            <Legend wrapperStyle={{ fontSize: '10px' }} />
+                          </PieChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* SUB-TAB 5: CRASHED COMPANIES (0 STUDENTS HIRED) */}
+              {dashboardSubTab === 'crashed' && (
+                <div className="bg-white rounded-2xl border border-gray-200/80 shadow-xs overflow-hidden">
+                  <div className="px-5 py-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3" style={{ backgroundColor: 'rgba(122, 73, 30, 0.05)' }}>
+                    <div>
+                      <h3 className="text-base font-bold flex items-center gap-2" style={{ color: COLORS.darkBrown }}>
+                        <AlertTriangle className="w-4 h-4" style={{ color: COLORS.orange }} />
+                        Crashed Companies (Zero Students Placed)
+                      </h3>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        Onboarded drives that have not selected any student in the current campus/batch/track filter
+                      </p>
+                    </div>
+                    <button
+                      onClick={handleExportCrashedCSV}
+                      className="px-3.5 py-1.5 text-xs font-bold bg-white rounded-xl border border-gray-200 hover:bg-gray-50 flex items-center gap-1.5"
+                      style={{ color: COLORS.darkBrown }}
+                    >
+                      <Download className="w-3.5 h-3.5" /> Export Crashed CSV
+                    </button>
+                  </div>
+
+                  {crashedDrives.length === 0 ? (
+                    <div className="p-10 text-center text-sm text-gray-400">
+                      All onboarded companies in the current filter have hired at least one student.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                          <tr className="border-b border-gray-200 text-[10px] font-bold uppercase tracking-wider text-gray-500" style={{ backgroundColor: COLORS.canvas }}>
+                            <th className="py-3 px-5">Company &amp; Role</th>
+                            <th className="py-3 px-3">Sector &amp; Track</th>
+                            <th className="py-3 px-3">Offered Package</th>
+                            <th className="py-3 px-3">Campuses &amp; Applicants</th>
+                            <th className="py-3 px-3">Status / Reason</th>
+                            <th className="py-3 px-5 text-right">Details</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {crashedDrives.map((d) => (
+                            <tr key={d.id} className="hover:bg-gray-50">
+                              <td className="py-3.5 px-5">
+                                <div className="flex items-center gap-3">
+                                  <div
+                                    className="w-9 h-9 rounded-xl font-extrabold text-xs flex items-center justify-center shrink-0"
+                                    style={{ backgroundColor: 'rgba(122, 73, 30, 0.12)', color: COLORS.darkBrown }}
+                                  >
+                                    {d.company.substring(0, 2).toUpperCase()}
+                                  </div>
+                                  <div>
+                                    <p className="font-bold text-gray-900">{d.company}</p>
+                                    <p className="text-[11px] text-gray-500">{d.role}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-3.5 px-3">
+                                <p className="text-xs font-semibold text-gray-700">{d.sector}</p>
+                                <div className="mt-1"><TrackBadge track={d.track} /></div>
+                              </td>
+                              <td className="py-3.5 px-3 font-bold" style={{ color: COLORS.darkBrown }}>
+                                {d.track.includes('Internship') ? `₹${d.packageVal}k/mo` : `₹${d.packageVal} LPA`}
+                                <span className="block text-[10px] font-normal text-gray-400">{d.tier} • {d.date}</span>
+                              </td>
+                              <td className="py-3.5 px-3 text-xs text-gray-600">
+                                <span className="font-semibold">{d.campuses.length} Campus{d.campuses.length > 1 ? 'es' : ''}</span>
+                                <span className="block text-[11px] text-gray-400">{d.applicants} Applicants • 0 Selected</span>
+                              </td>
+                              <td className="py-3.5 px-3">
+                                <span
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold"
+                                  style={{ backgroundColor: 'rgba(243, 146, 0, 0.14)', color: COLORS.darkBrown }}
+                                >
+                                  {d.crashReason || '0 Students Selected'}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-5 text-right">
+                                <button
+                                  onClick={() => setJdModalDrive(d)}
+                                  className="px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-amber-50"
+                                  style={{ color: COLORS.orange }}
+                                >
+                                  View JD
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -2121,7 +2467,9 @@ export default function Placement({ user = null, initialRole = null } = {}) {
                     <option value="Summer Internship">Summer Internship (SIP)</option>
                   </select>
                   <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-gray-200 bg-white">
-                    {['All', 'Placed', 'Shortlisted', 'Interviewing', 'Unplaced'].map((st) => <option key={st} value={st}>{st}</option>)}
+                    {['All', 'Placed', 'All Unplaced', 'Shortlisted', 'Interviewing', 'Unplaced'].map((st) => (
+                      <option key={st} value={st}>{st === 'All Unplaced' ? 'Unplaced (All Non-Placed)' : st}</option>
+                    ))}
                   </select>
                 </div>
 
