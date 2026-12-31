@@ -1,4 +1,5 @@
 {
+<<<<<<< HEAD
   "name": "isbm-admissions-erp",
   "private": true,
   "version": "0.0.0",
@@ -26,5 +27,28 @@
     "oxlint": "^1.98.0",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.5"
+=======
+  "name": "academic-section",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/inter": "^6.0.2",
+    "@vladmandic/human": "^3.4.1",
+    "lucide-react": "^1.98.0",
+    "playwright": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.6"
+>>>>>>> ea0ad669a1a31dce3aac12f2c5c6ca5eaedc4e5d
   }
 }
