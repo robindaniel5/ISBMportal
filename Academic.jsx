@@ -1,22 +1,26 @@
+import {sectionNames,section} from './sections'
+import Csv from './Csv'
+import {Directory,facultyNames} from './Faculty'
 import React,{useState} from 'react'
 import {Download,Upload,ChevronRight,UserPlus} from 'lucide-react'
 export function useRecords(key,initial){
  const [data,set]=useState(()=>JSON.parse(localStorage.getItem(key)||'null')??initial)
  return [data,next=>{localStorage.setItem(key,JSON.stringify(next));set(next)}]
 }
-export const section=i=>'ABC'[i%3],id=i=>'PGDM26-0'+(41+i)
+export {section}
+export const id=i=>'PGDM26-0'+(41+i)
 export const roster=(people,c)=>people.map((name,i)=>({name,i,id:id(i)})).filter(r=>section(r.i)===c)
 export function groups(people){
- return [...'ABC'].map(c=><optgroup label={'Section '+c} key={c}>{roster(people,c).map(r=><option value={r.i} key={r.id}>{r.name}</option>)}</optgroup>)
+ return [...sectionNames].map(c=><optgroup label={'Section '+c} key={c}>{roster(people,c).map(r=><option value={r.i} key={r.id}>{r.name}</option>)}</optgroup>)
 }
-export function Sections({people,view}){
+export function Sections({people,view,info}){
  const [search,set]=useState(''),[choice,choose]=useState('')
  const q=search.trim().toLowerCase()
- return <><div className="tools"><input placeholder="Search name or ID" value={search} onChange={e=>set(e.target.value)}/><select aria-label="Filter section" value={choice} onChange={e=>choose(e.target.value)}><option value="">All sections</option>{[...'ABC'].map(c=><option value={c} key={c}>Section {c}</option>)}</select></div>
- {[...(choice||'ABC')].map(c=>{
+ return <><div className="tools"><input placeholder="Search name or ID" value={search} onChange={e=>set(e.target.value)}/><select aria-label="Filter section" value={choice} onChange={e=>choose(e.target.value)}><option value="">All sections</option>{[...sectionNames].map(c=><option value={c} key={c}>Section {c}</option>)}</select></div>
+ {[...(choice||sectionNames)].map(c=>{
  const rows=roster(people,c).filter(r=>(r.name+r.id).toLowerCase().includes(q))
  return <section key={c}><h3 className="sectionHead">Section {c} · {rows.length} students</h3>
- {rows.length?rows.map(r=><button className="row" key={r.id} onClick={()=>view(r)}><b>{r.name}</b><span>{r.id}</span><ChevronRight/></button>):<p>No matching students</p>}</section>
+ <Csv name={"students-"+c} label={"Section "+c+" CSV"} rows={rows.map(r=>info(r.i))}/>{rows.length?rows.map(r=><button className="row" key={r.id} onClick={()=>view(r)}><b>{r.name}</b><span>{r.id}</span><ChevronRight/></button>):<p>No matching students</p>}</section>
  })}</>
 }
 export function grade({internal,end,total}){
@@ -58,9 +62,9 @@ export function Marks({term,assigned,people,marks,save}){
  save(next);say('Published '+rows.length+' results for '+course+' · Section '+c+'.');set([])
  }
  return <><h3>Course marks · Trimester {term}</h3>
- <div className="tools"><select aria-label="Section" value={c} onChange={e=>{clear();choose(e.target.value)}}>{[...'ABC'].map(x=><option key={x} value={x}>Section {x}</option>)}</select>
+ <div className="tools"><select aria-label="Section" value={c} onChange={e=>{clear();choose(e.target.value)}}>{[...sectionNames].map(x=><option key={x} value={x}>Section {x}</option>)}</select>
  <select aria-label="Subject" value={course} onChange={e=>{clear();pick(e.target.value)}}>{assigned.map(([name])=><option key={name}>{name}</option>)}</select></div>
- <p>Enter internal and end-term percentages. The course total uses 70% internal and 30% end-term (Annexure A). Remove any unused rows. Publishing replaces the listed students’ marks for this subject and trimester.</p>
+ <Csv label="Published marks CSV" name={course+"-"+c+"-T"+term} rows={members.map(r=>({ID:r.id,Name:r.name,Section:c,Subject:course,Trimester:term,...(marks[[term,course,r.id]]||{internal:"",end:"",total:""})}))}/><p>Enter internal and end-term percentages. The course total uses 70% internal and 30% end-term (Annexure A). Remove any unused rows. Publishing replaces the listed students’ marks for this subject and trimester.</p>
  <div className="tools"><a className="download" download={'marks-T'+term+'-'+c+'.csv'} href={'data:text/csv;charset=utf-8,'+encodeURIComponent(template)}><Download/>CSV template</a><input aria-label="Upload marks CSV" type="file" accept=".csv" onChange={read}/></div>
  <p role="status">{msg}</p>
  <h3>{rows.length?'Check marks before publishing':'Class list'}</h3>
@@ -71,12 +75,12 @@ export function FacultyManager({staff,save,subjects,term,assignments,assign}){
  const [error,say]=useState('')
  function add(e){
  e.preventDefault()
- const name=e.target.elements.person.value.trim().replace(/^Dr\.?\s+/i,'')
+ const name=e.target.elements.person.value.trim()
  if(!name||staff.some(n=>n.toLowerCase()===name.toLowerCase()))return say('Enter a unique faculty name.')
  save([...staff,name]);say('Added '+name+'. Assign a subject below.');e.target.reset()
  }
  return <><form className="tools" onSubmit={add}><input name="person" placeholder="Faculty name" maxLength={65} required/><button className="primary"><UserPlus/> Add faculty</button></form><p role="status">{error}</p>
- <h3>Teaching assignments · Trimester {term}</h3><p>Assignments apply to sections A, B and C. Changes are saved on this device.</p>
+ <h3>Teaching assignments · Trimester {term}</h3><p>Assignments apply to sections A–E. Changes are saved on this device.</p>
  {subjects.map(([course,f])=><label className="row" key={course}>{course}<select aria-label={course} value={f} onChange={e=>assign({...assignments,[[term,course]]:e.target.value})}>{staff.map(n=><option key={n}>{n}</option>)}</select></label>)}
- <h3>Faculty directory</h3>{staff.map(n=><div className="row" key={n}><div>Dr. {n}<small>{subjects.filter(s=>s[1]===n).map(s=>s[0]).join(', ')||'No classes this trimester'}</small></div>{!subjects.some(s=>s[1]===n)&&!Object.values(assignments).includes(n)&&staff.indexOf(n)>=6&&<button onClick={()=>save(staff.filter(x=>x!==n))}>Remove</button>}</div>)}</>
+ <h3>Faculty directory</h3><Directory staff={staff} subjects={subjects} remove={n=>!subjects.some(s=>s[1]===n)&&!Object.values(assignments).includes(n)&&<button onClick={()=>save(staff.filter(x=>x!==n))}>Remove</button>}/></>
 }

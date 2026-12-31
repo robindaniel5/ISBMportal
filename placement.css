@@ -1,3 +1,4 @@
 @import "tailwindcss" source(none);
-@import "./modules.css";
+@import "./modules.css"; @import "./info.css";
 @source "./Placement.jsx";
+@source "./PlacementCellDashboard.jsx";

@@ -1,0 +1,23 @@
+.inlineInfo{margin:12px 0;color:#202c38;font:14px "Inter Variable",sans-serif;min-width:0}
+.inlineInfo details{border-bottom:1px solid #e5e9ed}
+.inlineInfo summary,.credits summary{cursor:pointer;padding:14px 0;color:#00685e;font-weight:600;font-size:14px}
+.inlineInfo summary{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.inlineInfo summary svg{flex:none}
+.inlineInfo details[open] summary svg{transform:rotate(180deg)}
+.inlineInfo p{max-width:84ch;margin:0 0 12px;color:#546474;line-height:1.6}
+.inlineInfo a{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#00685e;margin:8px 0 15px}
+.inlineInfo select{background:white;max-width:100%;border-radius:9px;border:1px solid #dde4e8;padding:10px}
+.inlineInfo dl{padding:5px 15px;background:#f5f8fa;border-radius:12px;margin:10px 0}
+.inlineInfo dl>div{display:flex;justify-content:space-between;gap:12px;line-height:1.5;padding:10px 0}
+.inlineInfo dl>div+div{border-top:1px solid #e5e9ed}
+.inlineInfo dt{font-weight:600;min-width:28%}
+.inlineInfo dd{margin:0;overflow-wrap:anywhere;color:#465968}
+.inlineInfo small{line-height:1.5}
+@media(max-width:650px){.inlineInfo dl>div{display:block}.inlineInfo{font-size:13px}.inlineInfo dd{margin-top:4px}}
+.directoryTools{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 10px}
+.directoryTools>*{min-width:0;flex:1 1 260px;max-width:100%;text-overflow:ellipsis}
+.directory h3{margin:24px 0 6px;color:#00685e}
+.directory .row small,.directory strong{display:block;margin-top:5px;line-height:1.5;white-space:normal}
+.directory strong{color:#00857c;font-size:.86rem}
+.directory .row>div{min-width:0;overflow-wrap:anywhere}
+.inlineInfo a{overflow-wrap:anywhere}
