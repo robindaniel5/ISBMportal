@@ -9,7 +9,7 @@ const examples={
  results:['results grades score marks cgpa gpa grade result'],
  syllabus:['syllabus topics study subject subjects courses revision','exam notes prepare revision'],
  faculty:['faculty teacher professor teaches instructor contact','who teaches'],
- placement:['placement placements selected selection job recruitment hiring drives drive'],
+ placement:['placement placements application applications selected selection job recruitment hiring drives drive'],
  events:['events event campus extracurricular cultural fest basketball','holiday holidays break vacation'],
 }
 const words=s=>[...new Set(s.toLowerCase().match(/[a-z]+/g)||[])]
@@ -25,7 +25,7 @@ function classify(q){
  return intent
 }
 export function answer(question,data){
- const {faculty,day,fmt,lessons,times,now,subjects,assigned,events,exams,rate,counts,gpa,term,previous}=data
+ const {faculty,day,fmt,lessons,times,now,subjects,assigned,events,exams,rate,counts,gpa,term,results,previous}=data
  const q=question.toLowerCase(),filter=subjects.find(([name])=>name.toLowerCase().split(' ').some(x=>x.length>4&&x!=='management'&&words(q).includes(x)))
  let topic=classify(q)
  if(/exam notes|revision/.test(q))topic='syllabus'
@@ -54,21 +54,23 @@ export function answer(question,data){
  }
  case 'attendance':return faculty?reply('Choose your section and subject, then scan a class photo or mark students manually. Review the list before saving.',11):reply(filter?filter[0]+' · '+counts(subjects.indexOf(filter)).join(' of ')+' sessions attended.':'Your overall attendance is '+rate+'.',2)
  case 'exams':{const rows=exams.filter(([,name])=>!filter||name.includes(filter[0]));return reply(format(/next/.test(q)?rows.slice(0,1):rows),4)}
- case 'results':return reply(faculty?'Choose a student in Results to see their marks.':'Your CGPA is '+gpa+'.\n'+courses.map(s=>s[0]+' · '+(74+(subjects.indexOf(s)*7+term)%22)+'/100').join('\n'),5)
+ case 'results':return reply(faculty?'Choose a student in Results to see their marks.':'Your CGPA is '+gpa+'.\n'+results.map(r=>r.name+' · '+r.total+'/100 · '+r.letter).join('\n'),5)
  case 'events':return reply(format(/holiday|break/.test(q)?[events[4]]:events),7)
- case 'placement':return faculty?reply(format([events[1]]),7):reply((term===2?'Selected · TCS · Management Trainee':'No selections yet.')+'\n\n'+format([events[1],[term+5,'KPMG · Consulting Analyst','Seminar Hall · 11:00 AM']]),6)
+ case 'placement':return reply(faculty?'Open Placements to review companies, drives and the recruitment pipeline.':'Open Eligible Drives to check requirements and apply. My Applications shows your current stage for each company.',6)
  case 'faculty':case 'syllabus':return reply(courses.map(([name,f,unit,note])=>name+' · '+(topic==='faculty'?'Dr. '+f:unit+(filter||q.includes('notes')?'\n'+note:''))).join('\n\n')||'This subject is outside your teaching assignments.',topic==='faculty'&&!faculty?8:3)
  default:return reply('I can help with your timetable, attendance, exams, grades, syllabus and campus events. Try “Where is my next lecture?”')
  }
 }
-export default function Assistant({messages,ask,close,reset,go,term,faculty}){
+export default function Assistant({messages,ask,close,reset,go,term,faculty,admin,chair}){
  return <section className="assistant" role="dialog" aria-label="Academic assistant">
- <div className="botHead"><Sparkles/><div><b>ISB&M Assistant</b><small>{faculty?'Faculty':'Student'} · Trimester {term}</small></div>
+ <div className="botHead"><Sparkles/><div><b>ISB&M Assistant</b><small>{chair?'Academic Chairperson':admin?'Admission':(faculty?'Faculty':'Student')+' · Trimester '+term}</small></div>
  <button aria-label="Clear chat" onClick={reset}><RotateCcw/></button><button aria-label="Close assistant" onClick={close}><X/></button></div>
  <div className="transcript" aria-live="polite" ref={el=>{if(el)el.scrollTop=el.scrollHeight}}>
- <div className="bubble">Hi! What would you like to know about your trimester?</div>
+ <div className="bubble">{admin?'How can I help with admissions or placements?':'Hi! What would you like to know about your trimester?'}</div>
  {messages.map(({q,text,page},i)=><React.Fragment key={i}><div className="bubble own">{q}</div><div className="bubble">{text}{page&&<button onClick={()=>{close();go(page)}}>Open {({1:'timetable',2:'attendance',3:'syllabus',4:'examinations',5:'results',6:'placements',7:'events',8:'faculty directory',11:'AI attendance'})[page]} <ArrowRight/></button>}</div></React.Fragment>)}</div>
- <div className="prompts">{['Next lecture','Exams','Attendance','Holidays'].map(x=><button key={x} onClick={()=>ask(x)}>{x}</button>)}</div>
- <form onSubmit={e=>{e.preventDefault();const input=e.currentTarget.elements.q;if(input.value.trim())ask(input.value.trim());input.value=''}}><input name="q" autoComplete="off" placeholder="Ask about your academics…" aria-label="Question"/><button aria-label="Send question"><Send/></button></form>
+ <div className="prompts">{(chair?['Results','Exams','Syllabus','Events']:admin?['GDPI dates','Selected','Faculty','Placements']:['Next lecture','Exams','Attendance','Holidays']).map(x=><button key={x} onClick={()=>ask(x)}>{x}</button>)}</div>
+ <form onSubmit={e=>{e.preventDefault();const input=e.currentTarget.elements.q;if(input.value.trim())ask(input.value.trim());input.value=''}}><input name="q" autoComplete="off" placeholder={admin?"Ask about admissions…":"Ask about your academics…"} aria-label="Question"/><button aria-label="Send question"><Send/></button></form>
  </section>
 }
+
+

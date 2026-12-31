@@ -16,7 +16,7 @@ export default function Teaching({day,n,list,now,times,ends,open}){
  PGDM · Section {next.section} · Room {next.room}</div>
  <b><Clock3/>{times[next.slot]} – {ends[next.slot]}</b></button>}
  {list(n).length?list(n).map(l=>{
- const state=n<0||(!n&&mins>=l.start+90)?'Completed':n===0&&mins>=l.start?'In progress':next?.k===n&&next.section===l.section?'Up next':'Scheduled'
+ const state=n<0||(!n&&mins>=l.start+75)?'Completed':n===0&&mins>=l.start?'In progress':next?.k===n&&next.section===l.section?'Up next':'Scheduled'
  return <button key={l.section} className={'lesson teaching c'+l.slot} onClick={()=>open(l,n)}>
  <div className="time">{times[l.slot]}<small>{ends[l.slot]}</small></div><div className="line"/>
  <div className="detail"><b>{l.course[0]}</b><small>PGDM · Section {l.section} <MapPin/> Room {l.room}</small></div>

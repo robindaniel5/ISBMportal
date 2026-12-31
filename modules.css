@@ -1,0 +1,69 @@
+:host{display:block;min-width:0;font:14px "Inter Variable",sans-serif;color:#202c38;--color-gray-500:#687586;--color-slate-500:#687586;--color-gray-200:#e5e9ed;--color-slate-200:#e5e9ed}
+button{cursor:pointer;transition:background .18s,color .18s}button:disabled{cursor:default}
+h2,h3{font-size:18px!important;font-weight:650!important;letter-spacing:-.55px;line-height:1.35}
+h4{font-size:15px;font-weight:620}
+input,select,textarea{max-width:100%;min-width:0}
+.placementTabs{display:flex;gap:4px;background:white;border:1px solid #e5e9ed;border-radius:14px;padding:5px;margin-bottom:16px}
+.placementTabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;color:#536372;font-size:14px;font-weight:550;padding:12px 4px}
+.placementTabs button:hover{background:#edf7f5}
+.placementTabs button[aria-pressed=true]{background:#00857c;color:white}
+.filters summary{font-size:13px;color:#00685e;font-weight:550;cursor:pointer;padding:5px}
+.filters[open] summary{margin-bottom:10px}
+.filters select{max-width:100%}
+.fixed{z-index:70}
+@media(max-width:760px){
+.placementTabs{margin-bottom:12px}
+.placementTabs button{flex-direction:column;font-size:11px;padding:8px 2px;gap:5px}
+h2,h3{font-size:16px!important}
+.filters>div>div,.filters>div>div>div{width:100%;min-width:0}
+.filters select{flex:1;min-height:40px}
+.filters button{font-size:11px}
+.rounded-2xl.p-6,.rounded-2xl.p-5{padding:16px}
+.grid>*{min-width:0}
+input:focus,select:focus,textarea:focus{font-size:16px}
+table{font-size:12px}
+}
+:host{--tw-border-style:solid;--tw-translate-x:0px;--tw-translate-y:0px;--tw-translate-z:0px;--tw-rotate:0deg;--tw-space-y-reverse:0;--tw-space-x-reverse:0;--tw-divide-y-reverse:0}
+.border{border-style:solid}
+:host .text-gray-400,:host .text-slate-400{color:#687586}
+:host .bg-white.rounded-2xl{border-color:#e5e9ed;box-shadow:0 2px 5px #233d4604}
+.adminStats button{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 12px}
+.adminStats button>div:first-child{grid-area:1/1/3/2;margin:0}
+.adminStats button>div:first-child>svg{display:none}
+.adminStats button>div:last-child{grid-area:1/2;font-size:13px}
+.adminStats button>div:nth-child(2){grid-area:2/2;line-height:1.15;font-size:26px;letter-spacing:-1px}
+@media(max-width:760px){
+.adminStats button{padding:14px 9px;gap:4px 8px}
+.adminStats button>div:last-child{font-size:12px;margin:0}
+.adminStats button>div:nth-child(2){font-size:22px}
+.adminStats button>div>span{width:30px;height:30px}
+.driveStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.driveStats>div{padding:12px!important}
+.driveStats>div>div:first-child>span{font-size:12px;text-transform:none;letter-spacing:0;font-weight:550}
+.driveStats>div>div:first-child>div{width:28px;height:28px;flex-shrink:0}
+.driveStats>div>div:first-child svg{width:16px;height:16px}
+.driveStats>div>div:nth-child(2){flex-wrap:wrap;gap:5px;margin-top:6px}
+.driveStats .text-3xl{font-size:22px;letter-spacing:-.6px}
+.driveStats .text-xs:not(:first-child){font-size:11px}
+.driveStats p{font-size:11px}
+table,tbody,tr,td{display:block;width:100%;min-width:0!important;white-space:normal}
+thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+tbody tr{padding:12px;margin-bottom:12px;border:1px solid #e0e8ea;border-radius:14px;background:white;position:relative}
+tbody td{padding:5px 0!important;text-align:right;overflow-wrap:anywhere;font-size:12px}
+tbody td:first-child{text-align:left;border-bottom:1px solid #e7edee;margin-bottom:6px;padding-bottom:10px!important;font-size:14px}
+tbody td:not(:first-child):not(:last-child)::before{content:attr(data-label);float:left;color:#687586;font-size:12px;font-weight:500;padding-right:6px}
+tbody td[data-label="Profile"]{position:absolute;top:12px;right:8px;width:auto}
+tbody td:last-child[data-label="Status"]>div{display:flex;flex-wrap:wrap;justify-content:space-evenly}
+tbody td:last-child[data-label="Status"] button{padding:8px 6px;flex:auto}
+}
+@media(max-width:480px){
+.candidateStats{display:grid;grid-template-columns:auto 1fr auto;gap:5px}
+.candidateStats>div{padding:9px 6px;text-align:center;min-width:0}
+.candidateStats p:first-child{font-size:9px}
+.candidateStats p:nth-child(2){font-size:14px;line-height:20px;margin:2px 0 0}
+.candidateStats>div:nth-child(2) p:nth-child(2){font-size:12px;overflow-wrap:anywhere}
+.tracker{grid-template-columns:repeat(5,1fr);gap:4px}
+.tracker p{display:none}
+.tracker>div:first-child p,.tracker>div:last-child p{display:block;overflow:visible}
+.tracker>div:last-child p{text-align:right}
+}
