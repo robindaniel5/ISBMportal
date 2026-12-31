@@ -37,7 +37,7 @@ function Module({children}){
  const attach=React.useCallback(el=>{if(el)set(el.shadowRoot||el.attachShadow({mode:'open'}))},[])
  return <div ref={attach}>{root&&createPortal(<React.Suspense fallback={<p>Loading…</p>}>{children}</React.Suspense>,root)}</div>
 }
-const adminPages={0:'dashboard',14:'applications',15:'form',16:'gdpi',17:'selected'}
+const adminPages={0:'dashboard',14:'applications',15:'form',16:'gdpi'}
 import {useRecords,section,id,groups as studentOptions,Sections,FacultyManager,Marks,result} from './Academic'
 function curriculum(t){
  return Array.from({length:6},(_,i)=>courses[([6,0,7,6,0,7][t-1]+i)%8])
@@ -52,7 +52,7 @@ const [assignments,assign]=useRecords('teachingAssignments',{})
 const [certificates,certify]=useRecords('placementApprovals',{})
 const [marks,saveMarks]=useRecords('courseResults',{})
 const [teacher,pickTeacher]=useState(courses[0][1])
-const groups=chair?[[0,18,10,5,3,4],[9,6,7]]:admin?[[0,14,15,16,17],[6]]:faculty?[[0,12,1,10,11,19,3,4,5],[9,6,7]]:[[0,1,2,3,4,5],[9,6,7,8]]
+const groups=chair?[[0,18,10,5,3,4],[9,6,7]]:admin?[[0,14,15,16]]:faculty?[[0,12,1,10,11,19,3,4,5],[9,6,7]]:[[0,1,2,3,4,5],[9,6,7,8]]
 const [page,setPage]=useState(0),[term,T]=useState(2),[offset,D]=useState(0),[month,M]=useState(0),[open,O]=useState(false),[modal,P]=useState(null),[chat,C]=useState(false),[messages,H]=useState([]),[search,S]=useState(''),[student,U]=useState(0),[logs,L]=useState(()=>JSON.parse(localStorage.logs||'{}')),[subject,B]=useState(0)
 function go(i){C(false);if(i!==13&&!groups.flat().includes(i))return;setPage(i);O(false);P(null);D(0);M(0);S('');window.scrollTo(0,0)}
 const subjects=curriculum(term).map(([name,f,...rest])=>[name,assignments[[term,name]]||f,...rest])

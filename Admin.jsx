@@ -36,6 +36,8 @@ import {
   Tooltip,
   CartesianGrid,
   Cell,
+  PieChart,
+  Pie,
 } from 'recharts';
 
 // Provided ISB&M logo URL with automatic SVG crest fallback
@@ -158,19 +160,26 @@ const CITIES = [
   'Bangalore',
   'Kolkata',
 ];
+const ADMISSION_CITY_ZONES = {
+  East: ['Jamshedpur', 'Ranchi', 'Patna', 'Kolkata', 'Bhubaneswar', 'Guwahati', 'Rourkela'],
+  North: ['Delhi', 'Lucknow', 'Kanpur', 'Jaipur', 'Varanasi', 'Chandigarh', 'Prayagraj'],
+  West: ['Indore', 'Bhopal', 'Mumbai', 'Raipur', 'Nagpur', 'Pune', 'Ahmedabad', 'Surat'],
+  South: ['Bangalore', 'Coimbatore', 'Trivendram', 'Cochin', 'Hyderabad', 'Chennai'],
+};
 
 const SPECIALIZATIONS = [
   'All',
   'Marketing',
-  'Business Analytics',
   'Finance',
-  'HR',
-  'Media & Comm.',
+  'Human Resource Management',
+  'Business Analytics',
+  'Media Management',
+  'Logistics & Supply Chain Management',
 ];
 
 const DEGREES = ['BBA', 'B.Com', 'B.Sc', 'BA', 'B.Tech', 'BCA'];
 const EXAMS = ['CAT', 'XAT', 'CMAT', 'MAT', 'MH-CET', 'ATMA'];
-const CAMPUSES = ['Pune (Nande)', 'Kolkata', 'Bangalore'];
+const CAMPUSES = ['Pune Nande & Mulshi', 'Kolkata', 'Bangalore'];
 const STATUSES = ['Applied', 'GDPI Scheduled', 'Selected', 'Waitlisted'];
 
 const FACULTY_POOL = [
@@ -390,6 +399,7 @@ const INITIAL_FORM = {
   gradPct: '',
   exam: 'CAT',
   score: '',
+  examPct: '',
   campus: 'Pune (Nande)',
   specialization: 'Marketing',
   status: 'Applied',
@@ -409,6 +419,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
   const [cityFilter, setCityFilter] = useState('All');
   const [specFilter, setSpecFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [applicantListMode, setApplicantListMode] = useState('all');
 
   // GDPI calendar states
   const [gdpiCityFilter, setGdpiCityFilter] = useState('All');
@@ -441,30 +452,23 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
   const filteredApplications = useMemo(() => {
     return applications.filter((app) => {
       const q = searchQuery.trim().toLowerCase();
-      const matchesSearch =
-        !q ||
-        app.name.toLowerCase().includes(q) ||
-        app.id.toLowerCase().includes(q) ||
-        app.city.toLowerCase().includes(q) ||
-        app.specialization.toLowerCase().includes(q);
+      const matchesSearch = !q || app.name.toLowerCase().includes(q);
       const matchesCity = cityFilter === 'All' || app.city === cityFilter;
       const matchesSpec = specFilter === 'All' || app.specialization === specFilter;
       const matchesStatus = statusFilter === 'All' || app.status === statusFilter;
-      return matchesSearch && matchesCity && matchesSpec && matchesStatus;
+      const matchesListMode = applicantListMode === 'all' || (applicantListMode === 'selected' ? app.status === 'Selected' : app.status !== 'Selected');
+      return matchesSearch && matchesCity && matchesSpec && matchesStatus && matchesListMode;
     });
-  }, [applications, searchQuery, cityFilter, specFilter, statusFilter]);
+  }, [applications, searchQuery, cityFilter, specFilter, statusFilter, applicantListMode]);
 
-  // Chart data for city-wise GDPI
-  const cityChartData = useMemo(() => {
+  // Application interest by specialization
+  const specializationChartData = useMemo(() => {
     const map = new Map();
-    gdpiSchedule.forEach((slot) => {
-      const prev = map.get(slot.city) || { city: slot.city, slots: 0, appeared: 0 };
-      prev.slots += Number(slot.slots || 0);
-      prev.appeared += Number(slot.appeared || 0);
-      map.set(slot.city, prev);
+    applications.forEach((app) => {
+      map.set(app.specialization, (map.get(app.specialization) || 0) + 1);
     });
-    return Array.from(map.values());
-  }, [gdpiSchedule]);
+    return Array.from(map, ([name, value]) => ({ name, value }));
+  }, [applications]);
 
   const filteredGdpiSchedule = useMemo(() => {
     if (gdpiCityFilter === 'All') return gdpiSchedule;
@@ -488,6 +492,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
     const pct10 = Number(formData.pct10);
     const pct12 = Number(formData.pct12);
     const gradPct = Number(formData.gradPct);
+    const examPct = formData.examPct === '' ? null : Number(formData.examPct);
 
     if (!formData.name.trim()) {
       setFormError('Please enter the applicant full name.');
@@ -497,6 +502,10 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
       [pct10, pct12, gradPct].some((n) => Number.isNaN(n) || n < 0 || n > 100)
     ) {
       setFormError('10th, 12th, and Graduation percentages must be between 0 and 100.');
+      return;
+    }
+    if (examPct !== null && (Number.isNaN(examPct) || examPct < 0 || examPct > 100)) {
+      setFormError('Entrance exam percentage must be between 0 and 100.');
       return;
     }
 
@@ -511,6 +520,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
       gradPct,
       exam: formData.exam,
       score: formData.score.trim() || 'Pending',
+      examPct: formData.examPct === '' ? null : Number(formData.examPct),
       campus: formData.campus,
       specialization: formData.specialization,
       status: formData.status,
@@ -628,6 +638,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
       icon: Award,
       onClick: () => {
         setStatusFilter('Selected');
+        setApplicantListMode('selected');
         setActiveNav('selected');
       },
       active: activeNav === 'selected',
@@ -687,44 +698,31 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
           {/* DASHBOARD VIEW */}
           {activeNav === 'dashboard' && (
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-              {/* City-wise GDPI Chart */}
+              {/* Specialization interest chart */}
               <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
-                    <h3 className="text-base font-bold text-[#333333]">City-Wise GDPI Attendance</h3>
-                    <p className="text-xs text-slate-500">Appeared vs. Total Capacity</p>
+                    <h3 className="text-base font-bold text-[#333333]">Specialization Interest</h3>
+                    <p className="text-xs text-slate-500">Applications by preferred branch</p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => setActiveNav('gdpi')}
+                    onClick={() => setActiveNav('applications')}
                     className="text-xs font-semibold text-[#00857C] hover:underline"
                   >
-                    Open GDPI Calendar →
+                    View applications →
                   </button>
                 </div>
-                <div className="h-64 w-full">
+                <div className="h-64 w-full flex items-center justify-center">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={cityChartData} margin={{ top: 8, right: 12, left: -16, bottom: 4 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                      <XAxis dataKey="city" tick={{ fontSize: 11, fill: '#333333' }} />
-                      <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                      <Tooltip
-                        contentStyle={{
-                          borderRadius: '12px',
-                          borderColor: '#00857C33',
-                          fontSize: '12px',
-                        }}
-                      />
-                      <Bar dataKey="slots" name="Capacity" fill="#E6F7F1" radius={[6, 6, 0, 0]} />
-                      <Bar dataKey="appeared" name="Appeared" radius={[6, 6, 0, 0]}>
-                        {cityChartData.map((entry, idx) => (
-                          <Cell
-                            key={entry.city}
-                            fill={idx % 2 === 0 ? '#00857C' : '#F39200'}
-                          />
+                    <PieChart>
+                      <Pie data={specializationChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={92} label={({ name, value }) => `${name}: ${value}`}>
+                        {specializationChartData.map((entry, idx) => (
+                          <Cell key={entry.name} fill={['#00857C', '#F39200', '#38B2A6', '#5470C6', '#E76F51'][idx % 5]} />
                         ))}
-                      </Bar>
-                    </BarChart>
+                      </Pie>
+                      <Tooltip formatter={(value) => [`${value} students`, 'Applications']} />
+                    </PieChart>
                   </ResponsiveContainer>
                 </div>
               </div>
@@ -768,12 +766,12 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
           )}
 
           {/* APPLICATIONS & SELECTED LIST VIEW */}
-          {(activeNav === 'applications' || activeNav === 'selected' || activeNav === 'dashboard') && (
+          {(activeNav === 'applications' || activeNav === 'selected') && (
             <section className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-base font-bold text-[#333333]">
-                    {activeNav === 'selected' ? 'Selected Candidates' : 'Applications Directory'}
+                    {applicantListMode === 'unselected' ? 'Unselected Candidates' : applicantListMode === 'selected' || activeNav === 'selected' ? 'Selected Candidates' : 'Applications Directory'}
                   </h3>
                   <p className="text-xs text-slate-500">
                     Showing {filteredApplications.length} of {applications.length} records
@@ -787,48 +785,35 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search name, ID, city..."
+                    placeholder="Filter by applicant name..."
+                    aria-label="Filter applications by applicant name"
                     className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#00857C]"
                   />
                 </div>
               </div>
 
-              {/* Slide Pill Filters (No Dropdowns) */}
-              <div className="space-y-2">
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                  <Filter className="w-3.5 h-3.5 text-[#00857C] shrink-0 mr-1" />
-                  {CITIES.map((city) => (
-                    <button
-                      key={city}
-                      type="button"
-                      onClick={() => setCityFilter(city)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
-                        cityFilter === city
-                          ? 'bg-[#00857C] text-white'
-                          : 'bg-[#E6F7F1]/70 text-[#00685E] hover:bg-[#E6F7F1]'
-                      }`}
-                    >
-                      {city}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex flex-wrap gap-2">
+                {[['all', 'All applicants'], ['selected', 'Selected students'], ['unselected', 'Unselected students']].map(([mode, label]) => (
+                  <button key={mode} type="button" onClick={() => { setApplicantListMode(mode); setStatusFilter('All'); }} className={`px-3 py-1.5 rounded-full text-xs font-semibold ${applicantListMode === mode ? 'bg-[#00857C] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
 
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                  {SPECIALIZATIONS.map((spec) => (
-                    <button
-                      key={spec}
-                      type="button"
-                      onClick={() => setSpecFilter(spec)}
-                      className={`px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition ${
-                        specFilter === spec
-                          ? 'bg-[#F39200] text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {spec}
-                    </button>
-                  ))}
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="text-xs font-semibold text-slate-600">
+                  Filter by city
+                  <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm text-[#333333]">
+                    <option value="All">All cities</option>
+                    {Object.values(ADMISSION_CITY_ZONES).flat().map((city) => <option key={city} value={city}>{city}</option>)}
+                  </select>
+                </label>
+                <label className="text-xs font-semibold text-slate-600">
+                  Filter by branch
+                  <select value={specFilter} onChange={(e) => setSpecFilter(e.target.value)} className="mt-1 block w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm text-[#333333]">
+                    {SPECIALIZATIONS.map((spec) => <option key={spec} value={spec}>{spec === 'All' ? 'All branches' : spec}</option>)}
+                  </select>
+                </label>
               </div>
 
               {/* Desktop Table */}
@@ -837,7 +822,8 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                   <thead>
                     <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                       <th className="py-2.5 px-3">ID &amp; Name</th>
-                      <th className="py-2.5 px-3">City / Campus</th>
+                      <th className="py-2.5 px-3">Home City</th>
+                      <th className="py-2.5 px-3">Campus City</th>
                       <th className="py-2.5 px-3">Academics (10/12/Grad)</th>
                       <th className="py-2.5 px-3">Exam</th>
                       <th className="py-2.5 px-3">Specialization</th>
@@ -851,16 +837,18 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                           <div className="font-semibold text-[#333333]">{app.name}</div>
                           <div className="text-xs text-slate-400">{app.id}</div>
                         </td>
-                        <td data-label="City / Campus" className="py-3 px-3">
+                        <td data-label="Home City" className="py-3 px-3">
                           <div className="font-medium text-[#00685E]">{app.city}</div>
-                          <div className="text-xs text-slate-500">{app.campus}</div>
+                        </td>
+                        <td data-label="Campus City" className="py-3 px-3">
+                          <div className="font-medium text-[#00685E]">{app.campus}</div>
                         </td>
                         <td data-label="Education" className="py-3 px-3 text-xs text-slate-600">
                           {app.graduation} · {app.pct10}% / {app.pct12}% / {app.gradPct}%
                         </td>
                         <td data-label="Exam" className="py-3 px-3 text-xs">
                           <span className="font-semibold text-[#333333]">{app.exam}</span>{' '}
-                          <span className="text-slate-500">({app.score})</span>
+                          <span className="text-slate-500">({app.score}{app.examPct != null ? ` · ${app.examPct}%` : ''})</span>
                         </td>
                         <td data-label="Specialization" className="py-3 px-3 text-xs font-medium text-[#00857C]">
                           {app.specialization}
@@ -901,16 +889,18 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <div className="font-bold text-sm text-[#333333]">{app.name}</div>
-                        <div className="text-xs text-slate-500">
-                          {app.id} · {app.city}
-                        </div>
+                        <div className="text-xs text-slate-500">{app.id}</div>
                       </div>
                       <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E6F7F1] text-[#00685E]">
                         {app.specialization}
                       </span>
                     </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div><span className="text-slate-500">Home City</span><div className="font-medium text-[#00685E]">{app.city}</div></div>
+                      <div><span className="text-slate-500">Campus City</span><div className="font-medium text-[#00685E]">{app.campus}</div></div>
+                    </div>
                     <div className="text-xs text-slate-600">
-                      {app.graduation} ({app.pct10}% / {app.pct12}% / {app.gradPct}%) · {app.exam} {app.score}
+                      {app.graduation} ({app.pct10}% / {app.pct12}% / {app.gradPct}%) · {app.exam} {app.score}{app.examPct != null ? ` · ${app.examPct}% marks` : ''}
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {STATUSES.map((st) => (
@@ -982,6 +972,19 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#00857C]"
                     />
                   </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#333333] mb-1.5">Entrance Exam Marks (%)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.1"
+                      value={formData.examPct}
+                      onChange={(e) => setFormData({ ...formData, examPct: e.target.value })}
+                      placeholder="e.g. 78.5"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#00857C]"
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
@@ -1017,6 +1020,8 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                   </div>
                 </div>
 
+                <div className="border-t border-slate-100 pt-4">
+                  <h4 className="text-sm font-bold text-[#00685E] mb-3">Education &amp; Entrance Exam</h4>
                 {/* Slide Pill Groups */}
                 <div className="space-y-3">
                   <div>
@@ -1040,43 +1045,17 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                   </div>
 
                   <div>
-                    <div className="text-xs font-semibold text-[#333333] mb-1.5">Entrance Exam</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {EXAMS.map((ex) => (
-                        <button
-                          key={ex}
-                          type="button"
-                          onClick={() => setFormData({ ...formData, exam: ex })}
-                          className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-                            formData.exam === ex
-                              ? 'bg-[#00857C] text-white'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {ex}
-                        </button>
-                      ))}
-                    </div>
+                    <label className="block text-xs font-semibold text-[#333333] mb-1.5">Entrance Exam</label>
+                    <select value={formData.exam} onChange={(e) => setFormData({ ...formData, exam: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#00857C]">
+                      {EXAMS.map((ex) => <option key={ex} value={ex}>{ex}</option>)}
+                    </select>
                   </div>
 
                   <div>
-                    <div className="text-xs font-semibold text-[#333333] mb-1.5">City / GDPI Center</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {CITIES.filter((c) => c !== 'All').map((city) => (
-                        <button
-                          key={city}
-                          type="button"
-                          onClick={() => setFormData({ ...formData, city })}
-                          className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-                            formData.city === city
-                              ? 'bg-[#00857C] text-white'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {city}
-                        </button>
-                      ))}
-                    </div>
+                    <label className="block text-xs font-semibold text-[#333333] mb-1.5">Applicant Home City</label>
+                    <select value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#00857C]">
+                      {Object.entries(ADMISSION_CITY_ZONES).map(([zone, cities]) => <optgroup key={zone} label={`${zone} Zone`}>{cities.map((city) => <option key={city} value={city}>{city}</option>)}</optgroup>)}
+                    </select>
                   </div>
 
                   <div>
@@ -1100,24 +1079,12 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                   </div>
 
                   <div>
-                    <div className="text-xs font-semibold text-[#333333] mb-1.5">Specialization</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {SPECIALIZATIONS.filter((s) => s !== 'All').map((spec) => (
-                        <button
-                          key={spec}
-                          type="button"
-                          onClick={() => setFormData({ ...formData, specialization: spec })}
-                          className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-                            formData.specialization === spec
-                              ? 'bg-[#F39200] text-white'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {spec}
-                        </button>
-                      ))}
-                    </div>
+                    <label className="block text-xs font-semibold text-[#333333] mb-1.5">Preferred Branch / Specialization</label>
+                    <select value={formData.specialization} onChange={(e) => setFormData({ ...formData, specialization: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#00857C]">
+                      {SPECIALIZATIONS.filter((spec) => spec !== 'All').map((spec) => <option key={spec} value={spec}>{spec}{spec === 'Logistics & Supply Chain Management' ? ' — Sci / Engg / B.Pharm' : ''}</option>)}
+                    </select>
                   </div>
+                </div>
                 </div>
 
                 <button
