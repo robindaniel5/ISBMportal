@@ -64,7 +64,7 @@ const [certificates,certify]=useRecords('placementApprovals',{})
 const [marks,saveMarks]=useRecords('courseResults',{})
 const [teacher,pickTeacher]=useState(courses[0][1])
 const [requests,saveRequests]=useRecords('specializationRequests',[])
-const groups=chair?[[0,2,4,5,18,10,20,3],[9,6]]:admin?[[0,14,15,16],[6]]:faculty?[[0,1,10,11,19,3,4,5],[9,6]]:[[0,1,2,3,4,5,20,21],[9,8]]
+const groups=chair?[[0,2,4,5,18,10,20,3],[9,6]]:admin?[[0,14,15,16]]:faculty?[[0,1,10,11,19,3,4,5],[9,6]]:[[0,1,2,3,4,5,20,21],[9,8]]
 const [page,setPage]=useState(0),[term,T]=useState(2),[offset,D]=useState(0),[month,M]=useState(0),[open,O]=useState(false),[modal,P]=useState(null),[chat,C]=useState(false),[messages,H]=useState([]),[search,S]=useState(''),[student,U]=useState(0),[punches,update]=useState(readPunches),[subject,B]=useState(0)
 const [syllabusView,changeView]=useState('media')
 function go(i){if(i===7)i=9;if(i===3)changeView('media');C(false);if(i!==13&&!groups.flat().includes(i))return;setPage(i);O(false);P(null);D(0);M(0);S('');window.scrollTo(0,0)}
