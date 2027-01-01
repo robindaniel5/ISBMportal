@@ -383,11 +383,16 @@ const TrackBadge = ({ track }) => {
 
 const cache = {}
 function usePlacementData(key, initial){
-  const [data,setData]=useState(()=>cache[key] ?? (typeof initial==='function'?initial():initial))
-  useEffect(()=>{cache[key]=data},[data,key])
+  const storageKey='isbm_placement_'+key
+  const [data,setData]=useState(()=>{
+    if(cache[key]!==undefined)return cache[key]
+    try { const saved=JSON.parse(localStorage.getItem(storageKey)||'null'); if(saved!==null)return saved; } catch {}
+    return typeof initial==='function'?initial():initial
+  })
+  useEffect(()=>{cache[key]=data;try{localStorage.setItem(storageKey,JSON.stringify(data))}catch{}},[data,key,storageKey])
   return [data,setData]
 }
-export default function Placement({specialization,teacher,account,progress,term}){
+export default function Placement({specialization,teacher,account,progress,term,studentAccount=null}){
  const canManage=account==='admin'
  const role=account==='student'?'student':'admin'
  const authUser={name:{admin:'Placement Admin',faculty:teacher,student:'Aarav Sharma'}[account],role:account}
@@ -669,7 +674,7 @@ export default function Placement({specialization,teacher,account,progress,term}
 
   const filteredApplications = useMemo(() => {
     return applications.filter((a) => {
-      const s = students.find((st) => st.id === a.studentId);
+      const s = students.find((st) => st.id === a.studentId) || (a.studentName ? { campus:a.studentCampus, year:a.studentYear } : null);
       const d = drives.find((dr) => dr.id === a.driveId);
       if (!s || !d) return false;
       const matchCampus = selectedCampus === 'All Campuses' || s.campus === selectedCampus;
@@ -1024,7 +1029,7 @@ export default function Placement({specialization,teacher,account,progress,term}
   };
 
   const handleStudentApply = (driveId) => {
-    const student = students.find((s) => s.id === demoStudentId);
+    const student = studentAccount || students.find((s) => s.id === demoStudentId);
     const drive = drives.find((d) => d.id === driveId);
     if (!student || !drive || drive.date<todayIST || !progress.approved) return;
 
@@ -1035,6 +1040,10 @@ export default function Placement({specialization,teacher,account,progress,term}
       {
         id: 'A'+Date.now(),
         studentId: student.id,
+        studentName: student.name,
+        studentCampus: student.campus,
+        studentYear: student.year,
+        studentCgpa: student.cgpa,
         driveId: drive.id,
         stage: 'Applied',
         updatedAt: 'Just now',
@@ -1066,10 +1075,10 @@ export default function Placement({specialization,teacher,account,progress,term}
 
         ];
 
-  const currentDemoStudent = students.find((s) => s.id === demoStudentId) ;
+  const currentDemoStudent = studentAccount || students.find((s) => s.id === demoStudentId) ;
   const todayIST=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Kolkata'})
   const upcoming=drives.filter(d=>d.date>=todayIST && d.campuses.includes(currentDemoStudent?.campus)).sort((a,b)=>a.date.localeCompare(b.date))
-  const mine=applications.filter(a=>a.studentId===demoStudentId)
+  const mine=applications.filter(a=>a.studentId===currentDemoStudent?.id)
   if(role==='student'&&!currentDemoStudent)return <p>Placement record unavailable.</p>
   const selectedStudentDrawer = students.find((s) => s.id === selectedStudentDrawerId) || null;
   const unreadCount = notifications.filter((n) => n.unread).length;
@@ -1757,7 +1766,7 @@ export default function Placement({specialization,teacher,account,progress,term}
                           <p className="text-xs text-gray-400 text-center py-8">No candidates</p>
                         ) : (
                           stageApps.map((app) => {
-                            const st = students.find((s) => s.id === app.studentId);
+                            const st = students.find((s) => s.id === app.studentId) || (app.studentName ? {id:app.studentId,name:app.studentName,campus:app.studentCampus,cgpa:app.studentCgpa} : null);
                             const dr = drives.find((d) => d.id === app.driveId);
                             if (!st || !dr) return null;
                             return (

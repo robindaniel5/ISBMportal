@@ -79,8 +79,21 @@ export function FacultyManager({staff,save,subjects,term,assignments,assign}){
  if(!name||staff.some(n=>n.toLowerCase()===name.toLowerCase()))return say('Enter a unique faculty name.')
  save([...staff,name]);say('Added '+name+'. Assign a subject below.');e.target.reset()
  }
+ function teacherFor(course,index,sectionName,sectionIndex){
+  const defaultFaculty=facultyNames[(index*sectionNames.length+sectionIndex)%facultyNames.length]
+  return assignments[[term,course,sectionName]]||(sectionName==='A'&&assignments[[term,course]])||(staff.includes(defaultFaculty)?defaultFaculty:staff[(index*sectionNames.length+sectionIndex)%staff.length])||subjects[index][1]
+ }
+ function setTeacher(course,index,sectionName,sectionIndex,value){
+  const assignedElsewhere=sectionNames.some((other,otherIndex)=>other!==sectionName&&teacherFor(course,index,other,otherIndex)===value)
+  if(assignedElsewhere){say(value+' is already assigned to '+course+' in another section. Choose a different faculty member.');return}
+  say('');assign({...assignments,[[term,course,sectionName]]:value})
+ }
  return <><form className="tools" onSubmit={add}><input name="person" placeholder="Faculty name" maxLength={65} required/><button className="primary"><UserPlus/> Add faculty</button></form><p role="status">{error}</p>
- <h3>Teaching assignments · Trimester {term}</h3><p>Assignments apply to sections A–E. Changes are saved on this device.</p>
- {subjects.map(([course,f])=><label className="row" key={course}>{course}<select aria-label={course} value={f} onChange={e=>assign({...assignments,[[term,course]]:e.target.value})}>{staff.map(n=><option key={n}>{n}</option>)}</select></label>)}
- <h3>Faculty directory</h3><Directory staff={staff} subjects={subjects} remove={n=>!subjects.some(s=>s[1]===n)&&!Object.values(assignments).includes(n)&&<button onClick={()=>save(staff.filter(x=>x!==n))}>Remove</button>}/></>
+ <h3>Section-wise teaching assignments · Trimester {term}</h3><p>Each faculty member can teach a subject in one section. Assignments are saved on this device.</p>
+ {subjects.map(([course],index)=><section className="facultyCourse" key={course}><h4>{course}</h4><div className="sectionAssignments">{sectionNames.map((sectionName,sectionIndex)=>{
+  const current=teacherFor(course,index,sectionName,sectionIndex)
+  const usedElsewhere=sectionNames.filter(other=>other!==sectionName).map(other=>teacherFor(course,index,other,sectionNames.indexOf(other)))
+  return <label key={sectionName}>Section {sectionName}<select aria-label={course+' · Section '+sectionName} value={current} onChange={e=>setTeacher(course,index,sectionName,sectionIndex,e.target.value)}>{staff.filter(name=>name===current||!usedElsewhere.includes(name)).map(n=><option key={n}>{n}</option>)}</select></label>
+ })}</div></section>)}
+ <h3>Faculty directory</h3><Directory staff={staff} subjects={subjects} remove={n=>!subjects.some(s=>s[1]===n)&&!subjects.some((s,i)=>sectionNames.some((sectionName,sectionIndex)=>teacherFor(s[0],i,sectionName,sectionIndex)===n))&&!Object.values(assignments).includes(n)&&<button onClick={()=>save(staff.filter(x=>x!==n))}>Remove</button>}/></>
 }

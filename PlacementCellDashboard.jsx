@@ -754,7 +754,7 @@ function TierBadge({ tier }) {
 // ============================================================================
 // MAIN COMPONENT (DIRECT DROP-IN FOR ISBMportal-main/Placement.jsx)
 // ============================================================================
-export default function Placement({ user = null, initialRole = null, onLogout } = {}) {
+export default function Placement({ user = null, initialRole = null, onLogout, studentAccount = null } = {}) {
   const [role, setRole] = useState(() => {
     if (initialRole) return initialRole;
     if (user?.role === 'student') return 'student';
@@ -805,8 +805,14 @@ export default function Placement({ user = null, initialRole = null, onLogout } 
       return INITIAL_STUDENTS.map((s) => ({ ...s, photo: null }));
     }
   });
-  const [drives, setDrives] = useState(INITIAL_DRIVES);
-  const [applications, setApplications] = useState(INITIAL_APPLICATIONS);
+  const [drives, setDrives] = useState(() => {
+    try { const saved = JSON.parse(localStorage.getItem('isbm_placement_drives') || 'null'); return Array.isArray(saved) ? saved : INITIAL_DRIVES; }
+    catch { return INITIAL_DRIVES; }
+  });
+  const [applications, setApplications] = useState(() => {
+    try { const saved = JSON.parse(localStorage.getItem('isbm_placement_applications') || 'null'); return Array.isArray(saved) ? saved : INITIAL_APPLICATIONS; }
+    catch { return INITIAL_APPLICATIONS; }
+  });
   const [guestTalks, setGuestTalks] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('isbm_placement_guest_talks') || 'null');
@@ -816,7 +822,10 @@ export default function Placement({ user = null, initialRole = null, onLogout } 
     }
   });
   const [newGuestTalk, setNewGuestTalk] = useState({ title: '', speaker: '', organization: '', date: '', time: '', venue: '' });
-  const [demoStudentId, setDemoStudentId] = useState('S016');
+  const [demoStudentId, setDemoStudentId] = useState(studentAccount?.id || 'S016');
+
+  useEffect(() => { localStorage.setItem('isbm_placement_drives', JSON.stringify(drives)); }, [drives]);
+  useEffect(() => { localStorage.setItem('isbm_placement_applications', JSON.stringify(applications)); }, [applications]);
 
   // Modals & Drawers
   const [showAddStudent, setShowAddStudent] = useState(false);
@@ -997,7 +1006,7 @@ export default function Placement({ user = null, initialRole = null, onLogout } 
 
   const filteredApplications = useMemo(() => {
     return applications.filter((a) => {
-      const s = students.find((st) => st.id === a.studentId);
+      const s = students.find((st) => st.id === a.studentId) || (a.studentName ? { campus: a.studentCampus, year: a.studentYear } : null);
       const d = drives.find((dr) => dr.id === a.driveId);
       if (!s || !d) return false;
       const matchCampus = selectedCampus === 'All Campuses' || s.campus === selectedCampus;
@@ -1351,12 +1360,12 @@ export default function Placement({ user = null, initialRole = null, onLogout } 
   };
 
   const handleStudentApply = (driveId) => {
-    const st = students.find((s) => s.id === demoStudentId);
+    const st = studentAccount || students.find((s) => s.id === demoStudentId);
     const dr = drives.find((d) => d.id === driveId);
     if (!st || !dr) return;
     if (applications.some((a) => a.studentId === st.id && a.driveId === dr.id)) return;
     setApplications((prev) => [
-      { id: 'A' + String(prev.length + 1).padStart(3, '0'), studentId: st.id, driveId: dr.id, stage: 'Applied', updatedAt: 'Just now' },
+      { id: 'A' + String(prev.length + 1).padStart(3, '0'), studentId: st.id, studentName: st.name, studentCampus: st.campus, studentYear: st.year, studentCgpa: st.cgpa, driveId: dr.id, stage: 'Applied', updatedAt: 'Just now' },
       ...prev,
     ]);
     setDrives((prev) => prev.map((d) => (d.id === dr.id ? { ...d, applicants: d.applicants + 1 } : d)));
@@ -1395,7 +1404,7 @@ export default function Placement({ user = null, initialRole = null, onLogout } 
           { id: 'student-apps', label: 'My Applications', icon: FileCheck2 },
         ];
 
-  const currentDemoStudent = students.find((s) => s.id === demoStudentId) || students[15] || students[0];
+  const currentDemoStudent = studentAccount || students.find((s) => s.id === demoStudentId) || students[15] || students[0];
   const selectedStudentDrawer = students.find((s) => s.id === selectedStudentDrawerId) || null;
   const activeSpecModalItem = specModal ? specBreakdown.find((sp) => sp.fullSpec === specModal.spec) || null : null;
   const activeBatchProfile = OFFICIAL_BATCH_PROFILES[batchProfileKey];
@@ -2764,7 +2773,7 @@ export default function Placement({ user = null, initialRole = null, onLogout } 
                           <p className="text-xs text-gray-400 text-center py-8">No candidates</p>
                         ) : (
                           stageApps.map((app) => {
-                            const st = students.find((s) => s.id === app.studentId);
+                            const st = students.find((s) => s.id === app.studentId) || (app.studentName ? { id: app.studentId, name: app.studentName, campus: app.studentCampus, cgpa: app.studentCgpa } : null);
                             const dr = drives.find((d) => d.id === app.driveId);
                             if (!st || !dr) return null;
                             return (
@@ -2881,7 +2890,7 @@ export default function Placement({ user = null, initialRole = null, onLogout } 
           {/* -------------------- STUDENT VIEW -------------------- */}
           {role === 'student' && (
             <div className="space-y-6">
-              <div className="bg-white p-3.5 rounded-2xl border border-gray-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+              {!studentAccount && <div className="bg-white p-3.5 rounded-2xl border border-gray-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs font-bold text-gray-600">
                   <StudentAvatar student={currentDemoStudent} size="xs" />
                   <span>Demo Student Switcher:</span>
@@ -2894,7 +2903,7 @@ export default function Placement({ user = null, initialRole = null, onLogout } 
                   <option value="S016">Aarav Kulkarni — 2nd Yr (Final) • Pune (Nande)</option>
                   <option value="S025">Riya Deshmukh — 1st Yr (SIP) • Pune (Mulshi)</option>
                 </select>
-              </div>
+              </div>}
 
               {/* Banner with Photo Upload */}
               <div className="rounded-2xl p-6 text-white shadow-md" style={{ backgroundColor: COLORS.forestGreen }}>

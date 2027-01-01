@@ -1,4 +1,9 @@
 @import "tailwindcss" source(none);
 @import "./modules.css"; @import "./info.css";
+@layer base {
+  :host { font-family: 'Inter Variable', Inter, sans-serif; color: #202c38; --t: #00857c; --border: #e5e9ed; --gray: #687586; }
+  :host * { font-family: inherit; }
+  :host button, :host input, :host select, :host textarea { font-family: inherit; }
+}
 @source "./Placement.jsx";
 @source "./PlacementCellDashboard.jsx";
