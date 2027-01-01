@@ -180,7 +180,7 @@ const SPECIALIZATIONS = [
 
 const DEGREES = ['BBA', 'B.Com', 'B.Sc', 'BA', 'B.Tech', 'BCA'];
 const EXAMS = ['CAT', 'XAT', 'CMAT', 'MAT', 'MH-CET', 'ATMA'];
-const CAMPUSES = ['Pune Nande & Mulshi', 'Kolkata', 'Bangalore'];
+const CAMPUSES = ['Pune Nande', 'Pune Mulshi', 'Kolkata', 'Bangalore'];
 const STATUSES = ['Applied', 'GDPI Scheduled', 'Selected', 'Waitlisted'];
 
 const FACULTY_POOL = [
@@ -401,7 +401,7 @@ const INITIAL_FORM = {
   exam: 'CAT',
   score: '',
   examPct: '',
-  campus: 'Pune (Nande)',
+  campus: 'Pune Nande',
   specialization: 'Marketing',
   status: 'Applied',
 };
@@ -416,7 +416,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
 
-  // Filters (slide pill selectors only)
+  // Application filters
   const [searchQuery, setSearchQuery] = useState('');
   const [cityFilter, setCityFilter] = useState('All');
   const [specFilter, setSpecFilter] = useState('All');
@@ -425,6 +425,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
   const [chartApplicantMode, setChartApplicantMode] = useState('all');
   const [showBranchComparison, setShowBranchComparison] = useState(false);
   const [showGdpiCityChart, setShowGdpiCityChart] = useState(false);
+  const [showGdpiZoneChart, setShowGdpiZoneChart] = useState(false);
 
   // GDPI calendar states
   const [gdpiCityFilter, setGdpiCityFilter] = useState('All');
@@ -721,6 +722,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
       onClick: () => {
         setActiveNav('dashboard');
         setShowGdpiCityChart(true);
+        setShowGdpiZoneChart(false);
         window.setTimeout(() => document.getElementById('gdpi-city-chart')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
       },
       active: activeNav === 'gdpi',
@@ -739,6 +741,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
         setChartApplicantMode('selected');
         setShowBranchComparison(true);
         setShowGdpiCityChart(false);
+        setShowGdpiZoneChart(false);
         setActiveNav('dashboard');
         window.setTimeout(() => document.getElementById('specialization-chart')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
       },
@@ -752,7 +755,14 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
       bg: '#E8F8F6',
       points: '2,20 24,19 44,14 66,12 86,9',
       icon: MapPin,
-      onClick: () => setActiveNav('form'),
+      onClick: () => {
+        setActiveNav('dashboard');
+        setShowGdpiCityChart(false);
+        setShowGdpiZoneChart(true);
+        setShowBranchComparison(false);
+        setChartApplicantMode('all');
+        window.setTimeout(() => document.getElementById('gdpi-zone-chart')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+      },
       active: activeNav === 'form',
     },
   ];
@@ -800,7 +810,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
           {activeNav === 'dashboard' && (
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
               {/* Specialization interest chart */}
-              {!showGdpiCityChart && <div id="specialization-chart" className="xl:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-5 scroll-mt-5">
+              {!showGdpiCityChart && !showGdpiZoneChart && <div id="specialization-chart" className="xl:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-5 scroll-mt-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
                     <h3 className="text-base font-bold text-[#333333]">{showBranchComparison ? 'Selected vs. Unselected by Branch' : chartApplicantMode === 'selected' ? 'Selected Students by Branch' : chartApplicantMode === 'unselected' ? 'Unselected Students by Branch' : 'Specialization Interest'}</h3>
@@ -854,6 +864,22 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                   <div><div className="text-xl font-bold text-[#00857C]">{cityChartData.reduce((sum, row) => sum + row.appeared, 0)}</div><div className="text-xs text-slate-500">Total appeared</div></div>
                   <div><div className="text-xl font-bold text-slate-600">{cityChartData.reduce((sum, row) => sum + row.capacity, 0)}</div><div className="text-xs text-slate-500">Total scheduled capacity</div></div>
                   <div><div className="text-xl font-bold text-[#D97706]">{cityChartData.reduce((sum, row) => sum + row.remaining, 0)}</div><div className="text-xs text-slate-500">Seats remaining</div></div>
+                </div>
+              </div>}
+
+              {showGdpiZoneChart && <div id="gdpi-zone-chart" className="xl:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-5 scroll-mt-5">
+                <h3 className="text-base font-bold text-[#333333]">GDPI Locations by Zone</h3>
+                <p className="text-xs text-slate-500 mb-4">GDPI locations grouped by zone</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  {[
+                    ['East', ['Jamshedpur', 'Ranchi', 'Patna', 'Kolkata', 'Bhubaneswar', 'Guwahati', 'Rourkela']],
+                    ['North', ['Delhi', 'Lucknow', 'Kanpur', 'Jaipur', 'Varanasi', 'Chandigarh', 'Prayagraj']],
+                    ['West', ['Indore', 'Bhopal', 'Mumbai', 'Raipur', 'Nagpur', 'Pune', 'Ahmedabad', 'Surat']],
+                    ['South', ['Bangalore', 'Coimbatore', 'Trivendram', 'Cochin', 'Hyderabad', 'Chennai']],
+                  ].map(([zone, cities]) => <div key={zone} className="rounded-xl border border-slate-200 bg-[#F7FAF9] p-4">
+                    <h4 className="font-bold text-sm text-[#00685E] mb-2">{zone} Zone</h4>
+                    <ul className="space-y-1 text-sm text-slate-700">{cities.map((city) => <li key={city}>{city}</li>)}</ul>
+                  </div>)}
                 </div>
               </div>}
 
@@ -1064,7 +1090,6 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
               <div className="mb-5">
                 <h3 className="text-lg font-bold text-[#00685E]">PGDM 2027–29 Admission Form</h3>
                 <p className="text-xs text-slate-500">
-                 
                 </p>
               </div>
 
@@ -1081,6 +1106,8 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
               )}
 
               <form onSubmit={handleFormSubmit} className="space-y-5">
+                <section className="space-y-3">
+                  <h4 className="text-sm font-bold text-[#00685E] border-b border-slate-100 pb-2">Applicant &amp; Entrance Exam Details</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-[#333333] mb-1.5">
@@ -1099,33 +1126,17 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                     <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFormPhoto(e.target.files?.[0] || null)} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm" />
                     {formPhoto && <div className="mt-1 text-xs text-slate-500">Selected: {formPhoto.name}</div>}
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#333333] mb-1.5">
-                      Entrance Score / Percentile
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.score}
-                      onChange={(e) => setFormData({ ...formData, score: e.target.value })}
-                      placeholder="e.g. 88.4%ile"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#00857C]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#333333] mb-1.5">Entrance Exam Marks (%)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.1"
-                      value={formData.examPct}
-                      onChange={(e) => setFormData({ ...formData, examPct: e.target.value })}
-                      placeholder="e.g. 78.5"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#00857C]"
-                    />
-                  </div>
                 </div>
+                </section>
 
+                <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-slate-100 pt-4">
+                  <div><label className="block text-xs font-semibold text-[#333333] mb-1.5">Entrance Exam</label><select value={formData.exam} onChange={(e) => setFormData({ ...formData, exam: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm">{EXAMS.map((ex) => <option key={ex} value={ex}>{ex}</option>)}</select></div>
+                  <div><label className="block text-xs font-semibold text-[#333333] mb-1.5">Entrance Score / Percentile</label><input type="text" value={formData.score} onChange={(e) => setFormData({ ...formData, score: e.target.value })} placeholder="e.g. 88.4%ile" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#00857C]" /></div>
+                  <div><label className="block text-xs font-semibold text-[#333333] mb-1.5">Entrance Exam Marks (%)</label><input type="number" min="0" max="100" step="0.1" value={formData.examPct} onChange={(e) => setFormData({ ...formData, examPct: e.target.value })} placeholder="e.g. 78.5" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#00857C]" /></div>
+                </section>
+
+                <section className="space-y-3 border-t border-slate-100 pt-4">
+                  <h4 className="text-sm font-bold text-[#00685E] border-b border-slate-100 pb-2">Academic Record</h4>
                 <div className="grid grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-[#333333] mb-1.5">10th %</label>
@@ -1158,10 +1169,11 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                     />
                   </div>
                 </div>
+                </section>
 
                 <div className="border-t border-slate-100 pt-4">
-                  <h4 className="text-sm font-bold text-[#00685E] mb-3">Education &amp; Entrance Exam</h4>
-                {/* Slide Pill Groups */}
+                  <h4 className="text-sm font-bold text-[#00685E] mb-3">Programme Preferences &amp; Entrance Exam</h4>
+                {/* Education and exam choices */}
                 <div className="space-y-3">
                   <div>
                     <div className="text-xs font-semibold text-[#333333] mb-1.5">Graduation Degree</div>
@@ -1181,13 +1193,6 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                         </button>
                       ))}
                     </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-[#333333] mb-1.5">Entrance Exam</label>
-                    <select value={formData.exam} onChange={(e) => setFormData({ ...formData, exam: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#00857C]">
-                      {EXAMS.map((ex) => <option key={ex} value={ex}>{ex}</option>)}
-                    </select>
                   </div>
 
                   <div>
@@ -1277,7 +1282,7 @@ export default function Admin({activeNav,setActiveNav,replyRef}) {
                   ))}
                 </div>
 
-                {/* Add GDPI Slot Form (slide pills, no dropdowns) */}
+                {/* Add GDPI Slot Form */}
                 {showAddSlot && (
                   <form
                     onSubmit={handleAddSlot}
