@@ -7,6 +7,16 @@ export function specialisation(requests,i){
  const approved=requests.find(r=>r.student===id(i)&&r.status==='Approved')
  return approved||{major:['Marketing','Finance','Supply Chain'][i%3],minor:['Business Analytics','HR'][i%2]}
 }
+export function SpecializationRoster({requests,people}){
+ const [selected,setSelected]=useState(null)
+ const normalize=value=>value==='Human Resources'?'HR':value==='Logistics & SCM'?'Supply Chain':value
+ const rows=people.map((name,i)=>({name,studentId:id(i),section:section(i),...specialisation(requests,i)}))
+ const students=selected?rows.filter(r=>normalize(r.major)===selected):[]
+ return <><div className="bar"><div><h2>Students by MBA specialization</h2><p>Select a specialization to see its students, sections, majors and minors.</p></div><Csv name={selected?selected.toLowerCase().replaceAll(' ','-')+'-specialization-students':'student-specializations'} label="Specialization CSV" rows={(selected?students:rows).map(r=>({Name:r.name,ID:r.studentId,Section:r.section,Major:r.major,Minor:r.minor}))}/></div><div className="specializationRoster">{choices.map(name=>{
+  const students=rows.filter(r=>normalize(r.major)===name)
+  return <button type="button" className="card specializationGroup" key={name} aria-pressed={selected===name} onClick={()=>setSelected(current=>current===name?null:name)}><span className="specializationCardTop"><b>{name}</b><span>{students.length} {students.length===1?'student':'students'}</span></span><small>{selected===name?'Selected · click to close':'View student roster'}</small></button>
+ })}</div>{selected&&<section className="card specializationDetails"><div className="bar"><div><h2>{selected} students</h2><p>{students.length} enrolled in this major specialization.</p></div><button className="link" onClick={()=>setSelected(null)}>Close</button></div>{students.length?students.map(student=><div className="row" key={student.studentId}><div><b>{student.name}</b><small>Section {student.section} · Major: {student.major} · Minor: {student.minor}</small></div><span>{student.studentId}</span></div>):<p>No students enrolled in this major specialization yet.</p>}</section>}</>
+}
 export default function Requests({requests,save,people,chair,term}){
  const own=requests.filter(r=>chair||r.student===id(0))
  const current=specialisation(requests,0)

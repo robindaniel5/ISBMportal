@@ -80,8 +80,19 @@ export function FacultyManager({staff,save,subjects,term,assignments,assign}){
  save([...staff,name]);say('Added '+name+'. Assign a subject below.');e.target.reset()
  }
  function teacherFor(course,index,sectionName,sectionIndex){
-  const defaultFaculty=facultyNames[(index*sectionNames.length+sectionIndex)%facultyNames.length]
-  return assignments[[term,course,sectionName]]||(sectionName==='A'&&assignments[[term,course]])||(staff.includes(defaultFaculty)?defaultFaculty:staff[(index*sectionNames.length+sectionIndex)%staff.length])||subjects[index][1]
+  const savedFor=name=>assignments[[term,course,name]]||(name==='A'&&assignments[[term,course]])||null
+  const saved=savedFor(sectionName)
+  if(saved)return saved
+  const reserved=new Set(sectionNames.map(savedFor).filter(Boolean)),used=new Set()
+  for(let i=0;i<=sectionIndex;i++){
+   const sectionSaved=savedFor(sectionNames[i])
+   if(sectionSaved){used.add(sectionSaved);continue}
+   const start=(index*sectionNames.length+i)%staff.length
+   const choice=Array.from({length:staff.length},(_,offset)=>staff[(start+offset)%staff.length]).find(name=>!reserved.has(name)&&!used.has(name))||staff[start]
+   if(i===sectionIndex)return choice||subjects[index][1]
+   used.add(choice)
+  }
+  return subjects[index][1]
  }
  function setTeacher(course,index,sectionName,sectionIndex,value){
   const assignedElsewhere=sectionNames.some((other,otherIndex)=>other!==sectionName&&teacherFor(course,index,other,otherIndex)===value)

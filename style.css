@@ -196,3 +196,13 @@ header .term:focus-within{outline:2px solid var(--t)}
 @media(max-width:980px){.sectionAssignments{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:650px){.chairStats{grid-template-columns:1fr}.sectionAssignments{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .cgpaBadge{padding:6px 10px;border-radius:999px;background:#e4f6f2;color:#00685e;font-size:12px;white-space:nowrap}
+.specializationRoster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
+.specializationGroup{width:100%;padding:18px;text-align:left;align-items:stretch;flex-direction:column;gap:10px}
+.specializationGroup[aria-pressed=true]{border-color:#00857c;background:#effaf7;box-shadow:0 0 0 2px #00857c18}
+.specializationCardTop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.specializationCardTop>b{color:#07564f;font-size:16px}
+.specializationCardTop>span{color:#00685e;font-size:13px;font-weight:650;white-space:nowrap}
+.specializationDetails{margin-top:12px}
+.specializationDetails .bar{align-items:flex-start}
+@media(max-width:900px){.specializationRoster{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.specializationRoster{grid-template-columns:1fr}}
